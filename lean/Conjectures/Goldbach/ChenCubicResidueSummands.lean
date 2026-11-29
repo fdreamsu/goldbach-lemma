@@ -3038,70 +3038,6 @@ private theorem congruence_trivial (M K d r : ℕ) (hd : 0 < d) (hr : r.Coprime 
     _ ≤ (d:ℝ)*((M:ℝ)*K) := mul_le_mul_of_nonneg_right (by exact_mod_cast count_allowed d r hr) (by positivity)
     _ = _ := by ring
 
-/-- A modulus average including the resonant divisors. The approximation is
-retained for every sublattice in the indicated rational neighborhood. -/
-theorem long_typeII_rational_average (D r a q Y G : ℕ) (hq : 0 < q) (ha : a.Coprime q)
-    (hY : 0 < Y) (hG : 0 < G) (hcut : Y*G^2 ≤ q) (θ : ℝ)
-    (hθ : |θ-(a:ℝ)/q| *(D:ℝ)^2 ≤ 1/(q:ℝ)^2)
-    (S : Finset ℕ) (hs : S ⊆ Icc 1 D) (hu : ∀ d ∈ S, r.Coprime d)
-    (M K : ℕ → ℕ) (hM : ∀ d ∈ S, Y ≤ M d) (hK : ∀ d ∈ S, Y ≤ K d)
-    (hmax : ∀ d ∈ S, (q:ℝ) ≤ (M d:ℝ)*K d/Y)
-    (f g : ℕ → ℂ) (hf : ∀ k, ‖f k‖ ≤ 1) (hg : ∀ k, ‖g k‖ ≤ 1)
-    (B : ℝ) (hB : 0 ≤ B) (hsize : ∀ d ∈ S, (d:ℝ)*M d*K d ≤ B) :
-    (∑ d ∈ S, ‖congruenceBilinear (M d) (K d) d r f g θ‖) ≤
-      B*((S.card:ℝ)*Real.sqrt (18*(1+Real.log (2*(q:ℝ)))/Y)+(q.divisors.card:ℝ)*D/G) := by
-  let C := Real.sqrt (18*(1+Real.log (2*(q:ℝ)))/Y)
-  let E := S.filter (fun d => scaledDen q d < Y)
-  let A := S.filter (fun d => ¬scaledDen q d < Y)
-  let F := fun d : ℕ => ‖congruenceBilinear (M d) (K d) d r f g θ‖
-  have hYr : (0:ℝ)<Y := by exact_mod_cast hY
-  have hqr : (1:ℝ) ≤ q := by exact_mod_cast hq
-  have hlog : 0 ≤ 1+Real.log (2*(q:ℝ)) := by linarith [Real.log_nonneg (show (1:ℝ) ≤ 2*q by linarith)]
-  have hC : 0 ≤ C := Real.sqrt_nonneg _
-  have hgood (d : ℕ) (hd : d ∈ A) : F d ≤ B*C := by
-    obtain ⟨hd,hYd⟩ := mem_filter.mp hd
-    have hlow : Y ≤ scaledDen q d := by omega
-    have hdq := Nat.div_le_self q (q.gcd (d^2))
-    change scaledDen q d ≤ q at hdq
-    have hd1 := (mem_Icc.mp (hs hd)).1
-    obtain ⟨v,hv,he⟩ := scaled_fraction (d:=d) hq ha
-    have hk := (mem_Icc.mp (hs hd)).2
-    have hx : |θ*(d:ℝ)^2-(v:ℝ)/(scaledDen q d)| ≤ 1/(scaledDen q d:ℝ)^2 := by
-      rw [←he,←sub_mul,abs_mul,abs_of_nonneg (sq_nonneg (d:ℝ))]
-      apply (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (Nat.cast_nonneg (α:=ℝ) d) (by exact_mod_cast hk : (d:ℝ) ≤ D) 2) (abs_nonneg _)).trans
-      apply hθ.trans
-      exact one_div_le_one_div_of_le (by exact_mod_cast pow_pos (hY.trans_le hlow) 2)
-        (by exact_mod_cast Nat.pow_le_pow_left hdq 2)
-    have hb := long_typeII_minor_saving (M d) (K d) d r (hY.trans_le (hM d hd)) hd1 (hu d hd)
-      f g hf hg θ v _ (hY.trans_le hlow) hv hx Y hYr (by exact_mod_cast hM d hd) (by exact_mod_cast hK d hd)
-      (by exact_mod_cast hlow) ((by exact_mod_cast hdq : (scaledDen q d:ℝ) ≤ q).trans (hmax d hd))
-    have hB' := hsize d hd
-    have hdp : (0:ℝ) < scaledDen q d := by exact_mod_cast hY.trans_le hlow
-    have hl : Real.log (2*(scaledDen q d:ℝ)) ≤ Real.log (2*(q:ℝ)) :=
-      Real.log_le_log (mul_pos (by norm_num) hdp)
-        (mul_le_mul_of_nonneg_left (by exact_mod_cast hdq) (by norm_num))
-    apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg hB hC)).mp
-    rw [mul_pow,show C^2 = 18*(1+Real.log (2*(q:ℝ)))/Y from Real.sq_sqrt (by positivity)]
-    apply hb.trans
-    calc
-      _ ≤ 18*((d:ℝ)*M d*K d)^2*(1+Real.log (2*(q:ℝ)))/Y := by gcongr
-      _ ≤ 18*B^2*(1+Real.log (2*(q:ℝ)))/Y := by gcongr
-      _ = _ := by ring
-  have hbad (d : ℕ) (hd : d ∈ E) : F d ≤ B :=
-    (congruence_trivial (M d) (K d) d r (mem_Icc.mp (hs (mem_filter.mp hd).1)).1
-      (hu _ (mem_filter.mp hd).1) f g hf hg θ).trans (hsize _ (mem_filter.mp hd).1)
-  have hEc : (E.card:ℝ) ≤ (q.divisors.card:ℝ)*D/G := by
-    apply le_trans _ (resonant_moduli_card hq hG hcut)
-    exact_mod_cast card_le_card (filter_subset_filter _ hs)
-  have hAc : (A.card:ℝ) ≤ S.card := by exact_mod_cast card_filter_le ..
-  change (∑ d ∈ S,F d) ≤ B*((S.card:ℝ)*C+(q.divisors.card:ℝ)*D/G)
-  rw [←sum_filter_add_sum_filter_not S (fun d => scaledDen q d < Y) F]
-  calc
-    _ ≤ (∑ _d ∈ E, B) + ∑ _d ∈ A, B*C := add_le_add (sum_le_sum hbad) (sum_le_sum hgood)
-    _ = (E.card:ℝ)*B+(A.card:ℝ)*(B*C) := by simp
-    _ ≤ ((q.divisors.card:ℝ)*D/G)*B+(S.card:ℝ)*(B*C) := by gcongr
-    _ = _ := by ring
-
 open RationalPhaseSpacing
 
 private def nearIndices (θ : ℝ) (N : ℕ) (Z : ℝ) : Finset ℕ :=
@@ -3719,38 +3655,6 @@ private theorem factor_average_transfer (θ : ℝ) (A B V T : ℕ) (H : ℝ)
       mul_le_mul_of_nonneg_left (hsum.trans (mul_le_mul_of_nonneg_left hb hJ)) (sq_nonneg W)
     _ = _ := by ring
 
-/-- The absolute value is taken separately for each ordered pair of modulus factors,
-as in the Type II sum (5.16). The coefficient and divisor bounds are explicit. -/
-theorem dyadic_factored_average (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ))
-    (ha : |θ-(a:ℝ)/q| ≤ 1/(q:ℝ)^2) (A B L V T : ℕ) (hL : 0<L) (hD : L^6≤A*B)
-    (hleft : L^16≤q) (hright : q≤L^2*(A*B)^2) (hV : L^9*(A*B)≤V) (hT : L^9*(A*B)≤T)
-    (P : Finset (ℕ × ℕ)) (hP : P ⊆ Ioc (A/2) A ×ˢ Ioc (B/2) B)
-    (r : ℕ → ℕ) (hu : ∀ p ∈ P, (r (p.1*p.2)).Coprime (p.1*p.2))
-    (f g : ℕ → ℂ) (W J : ℝ) (hW : 0<W) (hJ : 0≤J)
-    (hf : ∀ v ∈ Ioc (V/2) V, ‖f v‖ ≤ W) (hg : ∀ n ∈ Ioc (T/2) T, ‖g n‖ ≤ W)
-    (hmult : ∀ p ∈ P, ((p.1*p.2).divisors.card:ℝ) ≤ J) :
-    (∑ p ∈ P, ‖dyadicBilinear V T (p.1*p.2) (r (p.1*p.2)) f g θ‖) ≤
-      J*W^2*(144*(V:ℝ)*T*(1+Real.log (2*(L:ℝ)^2*(A*B:ℕ)^2))/L) := by
-  apply factor_average_transfer θ A B V T _ P hP r hu _ f g W J hW hJ hf hg hmult
-  intro S hs hcop u v
-  exact dyadic_long_average θ a q hc ha (A*B) L V T hL hD hleft hright hV hT S hs r hcop u v
-
-/-- Factored divisor weights over the full two-sided range of minor denominators. -/
-theorem factored_all_minor_denominators (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ))
-    (ha : |θ-(a:ℝ)/q| ≤ 1/(q:ℝ)^2) (A B L V T : ℕ) (hL : 0<L) (hD : L^7≤A*B)
-    (hleft : L^16≤q) (hright : 2*q*L^16≤V*T)
-    (hV : L^2*(A*B)≤V) (hT : L^2*(A*B)≤T) (harea : L^18*(A*B)^2≤V*T)
-    (P : Finset (ℕ × ℕ)) (hP : P ⊆ Ioc (A/2) A ×ˢ Ioc (B/2) B)
-    (r : ℕ → ℕ) (hu : ∀ p ∈ P, (r (p.1*p.2)).Coprime (p.1*p.2))
-    (f g : ℕ → ℂ) (W J : ℝ) (hW : 0<W) (hJ : 0≤J)
-    (hf : ∀ v ∈ Ioc (V/2) V, ‖f v‖ ≤ W) (hg : ∀ n ∈ Ioc (T/2) T, ‖g n‖ ≤ W)
-    (hmult : ∀ p ∈ P, ((p.1*p.2).divisors.card:ℝ) ≤ J) :
-    (∑ p ∈ P, ‖dyadicBilinear V T (p.1*p.2) (r (p.1*p.2)) f g θ‖) ≤
-      J*W^2*(144*(V:ℝ)*T*(1+Real.log (2*(V*T:ℕ)))/L) := by
-  apply factor_average_transfer θ A B V T _ P hP r hu _ f g W J hW hJ hf hg hmult
-  intro S hs hcop u v
-  exact dyadic_all_minor_denominators θ a q hc ha (A*B) L V T hL hD hleft hright hV hT harea S hs r hcop u v
-
 def DyadicScale (X : ℕ) (e : ℝ) (n : ℕ) : Prop :=
   (X:ℝ)^e ≤ 2*n ∧ (n:ℝ) ≤ 2*(X:ℝ)^e
 
@@ -3761,57 +3665,6 @@ private theorem eventually_power_gap {u v : ℝ} (h : u<v) (c : ℝ) :
   have hx : 0<(X:ℝ) := by exact_mod_cast h1
   have hh := mul_le_mul_of_nonneg_right hX (Real.rpow_nonneg hx.le u)
   simpa only [Function.comp_apply,←Real.rpow_add hx,sub_add_cancel] using hh
-
-private theorem central_scales :
-    ∀ᶠ X : ℕ in Filter.atTop, ∃ L : ℕ, 0<L ∧ (X:ℝ)^(1/120:ℝ) ≤ 2*L ∧ L≤X ∧
-      ∀ D q V T : ℕ, DyadicScale X (2/5) D → DyadicScale X (1/3) q →
-      DyadicScale X (1/2) V → DyadicScale X (1/2) T →
-      L^6≤D ∧ L^16≤q ∧ q≤L^2*D^2 ∧ L^9*D≤V ∧ L^9*D≤T ∧
-      D≤X ∧ V≤X ∧ T≤X ∧ (V:ℝ)*T≤4*X := by
-  have hroot := ((tendsto_rpow_atTop (by norm_num : (0:ℝ)<1/120)).comp
-    (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
-  filter_upwards [hroot,Filter.eventually_ge_atTop (2:ℕ),
-    eventually_power_gap (by norm_num : (6:ℝ)/120<2/5) 2,
-    eventually_power_gap (by norm_num : (16:ℝ)/120<1/3) 2,
-    eventually_power_gap (by norm_num : (1:ℝ)/3<2/5) 4,
-    eventually_power_gap (by norm_num : (9:ℝ)/120+2/5<1/2) 4,
-    eventually_power_gap (by norm_num : (2:ℝ)/5<1) 2,
-    eventually_power_gap (by norm_num : (1:ℝ)/2<1) 2] with X hroot hX h6 h16 hq h9 hDx hVx
-  let x := (X:ℝ)
-  let L := ⌊x^(1/120:ℝ)⌋₊
-  change 2≤x^(1/120:ℝ) at hroot
-  have hx : (1:ℝ)≤x := by dsimp [x]; exact_mod_cast (by omega : 1≤X)
-  have hx0 : 0<x := by linarith
-  have hL0 : 1≤L := Nat.le_floor (by linarith)
-  have hlu : (L:ℝ)≤x^(1/120:ℝ) := Nat.floor_le (Real.rpow_nonneg hx0.le _)
-  have hll := Nat.lt_floor_add_one (x^(1/120:ℝ))
-  have hlower : x^(1/120:ℝ)≤2*L := by dsimp only [L]; linarith
-  have hlX : L≤X := by
-    apply (Nat.cast_le (α:=ℝ)).mp
-    exact hlu.trans ((Real.rpow_le_rpow_of_exponent_le hx (by norm_num : (1:ℝ)/120≤1)).trans_eq (Real.rpow_one _))
-  refine ⟨L,hL0,hlower,hlX,?_⟩
-  intro D q V T hD hQ hV hT
-  have hp (k : ℕ) : (L:ℝ)^k ≤ x^((k:ℝ)/120) := calc
-    _ ≤ (x^(1/120:ℝ))^k := pow_le_pow_left₀ (Nat.cast_nonneg _) hlu _
-    _ = _ := by rw [←Real.rpow_mul_natCast hx0.le]; congr 1; ring
-  have hLD : L^6≤D := by exact_mod_cast (show (L:ℝ)^6≤D by linarith [hp 6,hD.1])
-  have hLQ : L^16≤q := by exact_mod_cast (show (L:ℝ)^16≤q by linarith [hp 16,hQ.1])
-  have hQD : q≤D := by exact_mod_cast (show (q:ℝ)≤D by linarith [hQ.2,hD.1])
-  have hd : 0<D := (pow_pos hL0 _).trans_le hLD
-  have h2 : q≤L^2*D^2 := hQD.trans ((Nat.le_self_pow (by decide : 2 ≠ 0) D).trans
-    (Nat.le_mul_of_pos_left _ (pow_pos hL0 2)))
-  have hlen (N : ℕ) (hN : DyadicScale X (1/2) N) : L^9*D≤N := by
-    have hm : (L:ℝ)^9*D ≤ 2*x^(9/120+2/5:ℝ) := calc
-      _ ≤ x^(9/120:ℝ)*(2*x^(2/5:ℝ)) := mul_le_mul (hp 9) hD.2 (Nat.cast_nonneg _) (by positivity)
-      _ = _ := by rw [Real.rpow_add hx0]; ring
-    exact_mod_cast (show (L:ℝ)^9*D≤N by linarith [hN.1])
-  have hVT : (V:ℝ)*T≤4*X := calc
-    _ ≤ (2*x^(1/2:ℝ))*(2*x^(1/2:ℝ)) := mul_le_mul hV.2 hT.2 (Nat.cast_nonneg _) (by positivity)
-    _ = _ := by rw [show (2*x^(1/2:ℝ))*(2*x^(1/2:ℝ))=4*(x^(1/2:ℝ)*x^(1/2:ℝ)) by ring,
-      ←Real.rpow_add hx0]; norm_num [x]
-  rw [Real.rpow_one] at hDx hVx
-  exact ⟨hLD,hLQ,h2,hlen V hV,hlen T hT,by exact_mod_cast hD.2.trans hDx,
-    by exact_mod_cast hV.2.trans hVx,by exact_mod_cast hT.2.trans hVx,hVT⟩
 
 private theorem log_scale_bound {x : ℝ} (hx : 1≤x) : 1+Real.log x ≤ 1801*x^(1/1800:ℝ) := by
   have hp := Real.one_le_rpow hx (by norm_num : (0:ℝ)≤1/1800)
@@ -3824,87 +3677,6 @@ private theorem log_scale_bound {x : ℝ} (hx : 1≤x) : 1+Real.log x ≤ 1801*x
 def SieveCoefficient (f : ℕ → ℂ) : Prop :=
   ∀ n : ℕ, 0<n → ‖f n‖ ≤ (n.divisors.card:ℝ)*(1+Real.log n)
 
-/-- Uniform power saving on the balanced boxes with modulus of size X to the
-two fifths and denominator of size X to the one third. Both ordered modulus
-factors and the divisor-bounded coefficients are included. -/
-theorem central_typeII_average :
-    ∃ C : ℝ, 0<C ∧ ∀ᶠ X : ℕ in Filter.atTop, ∀ A B q V T : ℕ,
-      DyadicScale X (2/5) (A*B) → DyadicScale X (1/3) q →
-      DyadicScale X (1/2) V → DyadicScale X (1/2) T →
-      ∀ θ : ℝ, ∀ a : ℤ, IsCoprime a (q:ℤ) → |θ-(a:ℝ)/q| ≤ 1/(q:ℝ)^2 →
-      ∀ P : Finset (ℕ × ℕ), P ⊆ Ioc (A/2) A ×ˢ Ioc (B/2) B →
-      ∀ r : ℕ → ℕ, (∀ p ∈ P, (r (p.1*p.2)).Coprime (p.1*p.2)) →
-      ∀ f g : ℕ → ℂ, SieveCoefficient f → SieveCoefficient g →
-      (∑ p ∈ P, ‖dyadicBilinear V T (p.1*p.2) (r (p.1*p.2)) f g θ‖) ≤
-        C*(X:ℝ)^(199/200:ℝ) := by
-  obtain ⟨J,hJ,hτ⟩ := QuarticEqualGapDivisors.card_divisors_le_rpow (by norm_num : (0:ℝ)<1/1800)
-  let C := 2*J*(1801*J)^2*576*9005
-  refine ⟨C,by dsimp [C]; positivity,?_⟩
-  filter_upwards [central_scales,Filter.eventually_ge_atTop (2:ℕ)] with X hsc hX
-  obtain ⟨L,hL,hfloor,hLX,hscale⟩ := hsc
-  intro A B q V T hD hq hV hT θ a hc ha P hP r hu f g hf hg
-  obtain ⟨hLD,hLq,hqL,hLV,hLT,hDx,hVx,hTx,hsize⟩ := hscale _ _ _ _ hD hq hV hT
-  let x := (X:ℝ)
-  let z := x^(1/1800:ℝ)
-  have hx : (2:ℝ)≤x := by dsimp only [x]; exact_mod_cast hX
-  have hx0 : 0<x := by linarith
-  have hz : 0<z := Real.rpow_pos_of_pos hx0 _
-  have hlog : 1+Real.log x ≤ 1801*z := log_scale_bound (by linarith)
-  have hdiv (n : ℕ) (hpos : 0<n) (hn : n≤X) : (n.divisors.card:ℝ) ≤ J*z := (hτ n hpos.ne').trans
-    (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast hn : (n:ℝ)≤X)
-      (by norm_num)) hJ.le)
-  have hcoeff (u : ℕ → ℂ) (hub : SieveCoefficient u) (N : ℕ) (hNX : N≤X) (n : ℕ) (hn : n ∈ Ioc (N/2) N) :
-      ‖u n‖≤(1801*J)*z^2 := by
-    obtain ⟨h₁,h₂⟩ := mem_Ioc.mp hn
-    have hn0 : 0<n := by omega
-    have hn1 : (1:ℝ)≤n := by exact_mod_cast hn0
-    have hln : 1+Real.log n ≤ 1801*z := (add_le_add_right (Real.log_le_log (by positivity)
-      (by exact_mod_cast h₂.trans hNX : (n:ℝ)≤X)) 1).trans hlog
-    calc
-      _ ≤ (n.divisors.card:ℝ)*(1+Real.log n) := hub n hn0
-      _ ≤ (J*z)*(1801*z) := mul_le_mul (hdiv _ hn0 (h₂.trans hNX)) hln
-        (by linarith [Real.log_nonneg hn1]) (by positivity)
-      _ = _ := by ring
-  have hprod (p : ℕ × ℕ) (hp : p ∈ P) : ((p.1*p.2).divisors.card:ℝ) ≤ J*z := by
-    obtain ⟨hi,hj⟩ := mem_product.mp (hP hp)
-    obtain ⟨hi₀,hi₁⟩ := mem_Ioc.mp hi
-    obtain ⟨hj₀,hj₁⟩ := mem_Ioc.mp hj
-    exact hdiv _ (Nat.mul_pos (by omega) (by omega)) ((Nat.mul_le_mul hi₁ hj₁).trans hDx)
-  have hb := dyadic_factored_average θ a q hc ha A B L V T hL hLD hLq hqL hLV hLT P hP r hu f g
-    ((1801*J)*z^2) (J*z) (by positivity) (by positivity) (hcoeff f hf V hVx) (hcoeff g hg T hTx) hprod
-  have hDpos := (pow_pos hL 6).trans_le hLD
-  have hlog' : 1+Real.log (2*(L:ℝ)^2*(A*B:ℕ)^2) ≤ 9005*z := calc
-    _ ≤ 1+Real.log (x^5) := by
-      gcongr
-      calc
-        _ ≤ x*x^2*x^2 := by
-          have hL' : (L:ℝ) ≤ x := Nat.cast_le.mpr hLX
-          have hD' : ((A*B:ℕ):ℝ) ≤ x := Nat.cast_le.mpr hDx
-          gcongr
-        _ = _ := by ring
-    _ = 1+5*Real.log x := by rw [Real.log_pow]; norm_num
-    _ ≤ _ := by linarith
-  have hfrac : 1/(L:ℝ) ≤ 2/(x^(1/120:ℝ)) := by
-    apply (div_le_div_iff₀ (by exact_mod_cast hL) (Real.rpow_pos_of_pos hx0 _)).mpr
-    simpa only [one_mul] using hfloor
-  have hpow : z^6*x/(x^(1/120:ℝ)) = x^(199/200:ℝ) := by
-    dsimp [z]
-    rw [←Real.rpow_mul_natCast hx0.le,←Real.rpow_add_one hx0.ne',
-      ←Real.rpow_sub hx0]
-    norm_num
-  apply hb.trans
-  calc
-    _ = (J*z)*((1801*J)*z^2)^2*(144*((V:ℝ)*T))*(1+Real.log (2*(L:ℝ)^2*(A*B:ℕ)^2))*(1/(L:ℝ)) := by ring
-    _ ≤ (J*z)*((1801*J)*z^2)^2*(144*(4*x))*(9005*z)*(2/x^(1/120:ℝ)) := by
-      apply mul_le_mul _ hfrac (by positivity) (by positivity)
-      apply mul_le_mul _ hlog' _ (by positivity)
-      · gcongr
-      · have harg : (1:ℝ) ≤ 2*(L:ℝ)^2*(A*B:ℕ)^2 := by
-          exact_mod_cast (show 1≤2*L^2*(A*B)^2 from Nat.mul_pos (Nat.mul_pos (by decide) (pow_pos hL _)) (pow_pos hDpos _))
-        linarith [Real.log_nonneg harg]
-    _ = C*(z^6*x/(x^(1/120:ℝ))) := by dsimp only [C]; ring
-    _ = _ := by rw [hpow]
-
 def centralBand (m X : ℕ) [NeZero m] : Finset (ZMod m) := univ.filter fun b =>
   ∃ (a : ℤ) (q : ℕ), IsCoprime a (q:ℤ) ∧ DyadicScale X (1/3) q ∧
     |(b.val:ℝ)/m-(a:ℝ)/q| ≤ 1/(q:ℝ)^2
@@ -3914,105 +3686,11 @@ def modulusSum (V T : ℕ) (P : Finset (ℕ × ℕ)) (r : ℕ → ℕ) (w : ℕ 
     (f g : ℕ → ℂ) (θ : ℝ) : ℂ :=
   ∑ p ∈ P, w p * dyadicBilinear V T (p.1*p.2) (r (p.1*p.2)) f g θ
 
-/-- The resulting convolution exceptional set is uniform in the signs of the
-factored sieve weight and in the test function of bounded square mass. -/
-theorem central_typeII_convolution :
-    ∃ C : ℝ, 0<C ∧ ∀ᶠ X : ℕ in Filter.atTop, ∀ A B V T : ℕ,
-      DyadicScale X (2/5) (A*B) → DyadicScale X (1/2) V → DyadicScale X (1/2) T →
-      ∀ P : Finset (ℕ × ℕ), P ⊆ Ioc (A/2) A ×ˢ Ioc (B/2) B →
-      ∀ r : ℕ → ℕ, (∀ p ∈ P, (r (p.1*p.2)).Coprime (p.1*p.2)) →
-      ∀ w : ℕ × ℕ → ℂ, (∀ p ∈ P, ‖w p‖ ≤ 1) →
-      ∀ f g : ℕ → ℂ, SieveCoefficient f → SieveCoefficient g →
-      ∀ (m : ℕ) [NeZero m], ∀ h : ZMod m → ℂ, (∑ k : ZMod m, ‖h k‖^2) ≤ X →
-      ∀ η : ℝ, 0<η →
-      let F := fun b : ZMod m => modulusSum V T P r w f g ((b.val:ℝ)/m)
-      (((univ : Finset (ZMod m)).filter (fun n => η*X < ‖PrimeFourier.band (centralBand m X) F h n‖)).card:ℝ)
-        ≤ C*(X:ℝ)^(99/100:ℝ)/η^2 := by
-  obtain ⟨C,hC,hsum⟩ := central_typeII_average
-  refine ⟨C^2,sq_pos_of_pos hC,?_⟩
-  filter_upwards [hsum,Filter.eventually_ge_atTop (1:ℕ)] with X hX h1
-  intro A B V T hD hV hT P hP r hu w hw f g hf hg m _ h hh η hη
-  let F := fun b : ZMod m => modulusSum V T P r w f g ((b.val:ℝ)/m)
-  let E := (univ : Finset (ZMod m)).filter (fun n => η*X < ‖PrimeFourier.band (centralBand m X) F h n‖)
-  have hx : 0<(X:ℝ) := by exact_mod_cast h1
-  have hb (b : ZMod m) (hb : b ∈ centralBand m X) : ‖F b‖ ≤ C*(X:ℝ)^(199/200:ℝ) := by
-    obtain ⟨a,q,hc,hq,ha⟩ := (mem_filter.mp hb).2
-    apply (norm_sum_le ..).trans
-    apply le_trans _ (hX A B q V T hD hq hV hT _ a hc ha P hP r hu f g hf hg)
-    exact sum_le_sum (fun p hp => by rw [norm_mul]; exact mul_le_of_le_one_left (norm_nonneg _) (hw p hp))
-  have hmass := (PrimeFourier.band_energy (centralBand m X) F h hb).trans
-    (mul_le_mul_of_nonneg_left hh (sq_nonneg _))
-  have he : (E.card:ℝ)*(η*X)^2 ≤ ∑ n : ZMod m, ‖PrimeFourier.band (centralBand m X) F h n‖^2 := calc
-    _ = ∑ _n ∈ E, (η*X)^2 := by simp
-    _ ≤ ∑ n ∈ E, ‖PrimeFourier.band (centralBand m X) F h n‖^2 := sum_le_sum (fun n hn =>
-      pow_le_pow_left₀ (mul_nonneg hη.le hx.le) (mem_filter.mp hn).2.le 2)
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun n _ _ => sq_nonneg _)
-  have hp : (C*(X:ℝ)^(199/200:ℝ))^2*X = (C^2*(X:ℝ)^(99/100:ℝ))*(X:ℝ)^2 := by
-    rw [mul_pow,mul_assoc,←Real.rpow_mul_natCast hx.le,←Real.rpow_add_one hx.ne',mul_assoc,
-      ←Real.rpow_add_natCast hx.ne']
-    norm_num
-  have hle := (he.trans hmass).trans_eq hp
-  change (E.card:ℝ) ≤ _
-  apply (le_div_iff₀ (sq_pos_of_pos hη)).mpr
-  apply le_of_mul_le_mul_right (a:=(X:ℝ)^2) _ (sq_pos_of_pos hx)
-  simpa only [mul_pow,mul_assoc] using hle
-
-
 /-- Frequencies admitting a reduced approximant in the full range of the
 two-sided minor-arc bound for a box of area N. -/
 def minorDenominatorBand (m N L : ℕ) [NeZero m] : Finset (ZMod m) := univ.filter fun b =>
   ∃ (a : ℤ) (q : ℕ), IsCoprime a (q:ℤ) ∧ L^16 ≤ q ∧ 2*q*L^16 ≤ N ∧
     |(b.val:ℝ)/m-(a:ℝ)/q| ≤ 1/(q:ℝ)^2
-
-/-- After averaging over the two modulus factors, the full minor band has a
-power-saving convolution exceptional set as soon as the coefficient and
-divisor losses are smaller than L. -/
-theorem factored_minor_convolution (A B L V T : ℕ) (hL : 0<L) (hD : L^7≤A*B)
-    (hV : L^2*(A*B)≤V) (hT : L^2*(A*B)≤T) (harea : L^18*(A*B)^2≤V*T)
-    (P : Finset (ℕ × ℕ)) (hP : P ⊆ Ioc (A/2) A ×ˢ Ioc (B/2) B)
-    (r : ℕ → ℕ) (hu : ∀ p ∈ P, (r (p.1*p.2)).Coprime (p.1*p.2))
-    (w : ℕ × ℕ → ℂ) (hw : ∀ p ∈ P, ‖w p‖ ≤ 1)
-    (f g : ℕ → ℂ) (W J : ℝ) (hW : 0<W) (hJ : 0≤J)
-    (hf : ∀ v ∈ Ioc (V/2) V, ‖f v‖ ≤ W) (hg : ∀ n ∈ Ioc (T/2) T, ‖g n‖ ≤ W)
-    (hmult : ∀ p ∈ P, ((p.1*p.2).divisors.card:ℝ) ≤ J)
-    (m : ℕ) [NeZero m] (h : ZMod m → ℂ) (hh : (∑ k : ZMod m, ‖h k‖^2) ≤ (V*T:ℕ))
-    (η : ℝ) (hη : 0<η) :
-    let N := V*T
-    let S := minorDenominatorBand m N L
-    let F := fun b : ZMod m => modulusSum V T P r w f g ((b.val:ℝ)/m)
-    (((univ : Finset (ZMod m)).filter (fun n => η*N < ‖PrimeFourier.band S F h n‖)).card:ℝ)
-      ≤ (144*J*W^2*(1+Real.log (2*(N:ℝ)))/L)^2*N/η^2 := by
-  let N := V*T
-  let S := minorDenominatorBand m N L
-  let F := fun b : ZMod m => modulusSum V T P r w f g ((b.val:ℝ)/m)
-  let K := 144*J*W^2*(1+Real.log (2*(N:ℝ)))/L
-  let E := (univ : Finset (ZMod m)).filter (fun n => η*N < ‖PrimeFourier.band S F h n‖)
-  have hN : 0<(N:ℝ) := by
-    exact_mod_cast (Nat.mul_pos (pow_pos hL 18) (pow_pos ((pow_pos hL 7).trans_le hD) 2)).trans_le harea
-  have hb (b : ZMod m) (hbs : b ∈ S) : ‖F b‖ ≤ K*N := by
-    obtain ⟨a,q,hc,hl,hr,ha⟩ := (mem_filter.mp hbs).2
-    apply (norm_sum_le ..).trans
-    have hd := factored_all_minor_denominators _ a q hc ha A B L V T hL hD hl hr hV hT harea
-      P hP r hu f g W J hW hJ hf hg hmult
-    apply le_trans (sum_le_sum (fun p hp => by
-      rw [norm_mul]
-      exact mul_le_of_le_one_left (norm_nonneg _) (hw p hp))) (hd.trans _)
-    dsimp only [K,N]
-    push_cast
-    apply le_of_eq
-    ring
-  have hmass := (PrimeFourier.band_energy S F h hb).trans (mul_le_mul_of_nonneg_left hh (sq_nonneg _))
-  have he : (E.card:ℝ)*(η*N)^2 ≤ ∑ n : ZMod m, ‖PrimeFourier.band S F h n‖^2 := calc
-    _ = ∑ _n ∈ E, (η*N)^2 := by simp
-    _ ≤ ∑ n ∈ E, ‖PrimeFourier.band S F h n‖^2 := sum_le_sum (fun n hn =>
-      pow_le_pow_left₀ (mul_nonneg hη.le hN.le) (mem_filter.mp hn).2.le 2)
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun n _ _ => sq_nonneg _)
-  change (E.card:ℝ) ≤ K^2*N/η^2
-  apply (le_div_iff₀ (sq_pos_of_pos hη)).mpr
-  apply le_of_mul_le_mul_right (a:=(N:ℝ)^2) _ (sq_pos_of_pos hN)
-  calc (E.card:ℝ)*η^2*(N:ℝ)^2 = (E.card:ℝ)*(η*N)^2 := by ring
-       _ ≤ (K*N)^2*N := he.trans hmass
-       _ = _ := by ring
 
 private theorem single_progression_phase (T d : ℕ) (hd : 0<d) (P : ℕ → Prop) [DecidablePred P]
     (hP : ∀ u, P u → ∀ v, P v ↔ Nat.ModEq d v u) (θ : ℝ) :
@@ -5359,41 +5037,6 @@ def productShiftedBlock (X T V : ℕ) (R : Finset ℕ) (S : ℕ → Finset ℕ) 
     (f g : ℕ → ℂ) (θ : ℝ) : ℂ :=
   rectSum T V (fun m n => if X/2 < m*n ∧ m*n≤X then shiftedKernel R S w θ m n else 0) f g
 
-/-- Restoring the hyperbolic product restriction costs a single logarithm,
-uniformly in its endpoints and in both coefficient sequences. -/
-theorem asymmetric_product_bound :
-    ∃ C : ℝ, 0<C ∧ ∀ L X T V q : ℕ, 2≤L → T≤2*L^400 → V≤2*L^200 →
-      L^200≤2*q → q≤2*L^200 → ∀ θ : ℝ, ∀ a : ℤ, IsCoprime a (q:ℤ) → |θ-(a:ℝ)/q|≤1/(q:ℝ)^2 →
-      ∀ (R : Finset ℕ) (S : ℕ → Finset ℕ), R⊆Ioc (L^150/2) (L^150) →
-      (∀ r ∈ R, S r⊆Ioc (L^90/2) (L^90)) → (∀ r ∈ R, ∀ s ∈ S r, (r*s).Coprime 2) →
-      ∀ w : ℕ → ℕ → ℂ, (∀ r ∈ R, ∀ s ∈ S r, ‖w r s‖≤1) →
-      ∀ f g : ℕ → ℂ, SieveCoefficient f → SieveCoefficient g →
-      ‖productShiftedBlock X T V R S w f g θ‖ ≤ (2+Real.log (T+1:ℕ))*(C*(L:ℝ)^599) := by
-  obtain ⟨C,hC,hb⟩ := shifted_asymmetric_gap
-  refine ⟨C,hC,?_⟩
-  intro L X T V q hL hT hV hlo hhi θ a hcop ha R S hR hS ho w hw f g hf hg
-  let K := shiftedKernel R S w θ
-  let lo := fun n : ℕ => (X/2)/n
-  let hi := fun n : ℕ => X/n
-  have he : productShiftedBlock X T V R S w f g θ =
-      rectSum T V (fun m n => if lo n < m ∧ m≤hi n then K m n else 0) f g := by
-    unfold productShiftedBlock rectSum
-    apply sum_congr rfl
-    intro m _
-    apply sum_congr rfl
-    intro n hn
-    have hn0 : 0<n := by have := (mem_Ioc.mp hn).1; omega
-    have heq : lo n < m ∧ m≤hi n ↔ X/2 < m*n ∧ m*n≤X := by
-      dsimp only [lo,hi]
-      rw [Nat.div_lt_iff_lt_mul hn0,Nat.le_div_iff_mul_le hn0]
-    simp only [heq,K]
-  rw [he]
-  apply gated_rect T V K f g lo hi _ (by positivity)
-  intro u v huf hvg
-  rw [show K=shiftedKernel R S w θ from rfl,shifted_rect]
-  exact hb L T V q hL hT hV hlo hhi θ a hcop ha R S hR hS ho w hw u v
-    (fun n hn => (huf n).trans (hf n hn)) (fun n hn => (hvg n).trans (hg n hn))
-
 private theorem band_exception_mass {m : ℕ} [NeZero m] (A : Finset (ZMod m)) (F h : ZMod m → ℂ)
     (N H η : ℝ) (hN : 0≤N) (hη : 0<η) (hf : ∀ b ∈ A, ‖F b‖≤H) (hh : (∑ j : ZMod m, ‖h j‖^2)≤N) :
     let E := (univ : Finset (ZMod m)).filter (fun n => η*N<‖PrimeFourier.band A F h n‖)
@@ -5504,54 +5147,6 @@ theorem joint_typeII_test_exceptions (T V c D B L : ℕ) (l2 : 2≤L) (bp : 0<B)
   apply le_of_mul_le_mul_right (a:=N^2) _ (sq_pos_of_pos np)
   simpa only [gain,mul_pow,mul_assoc,mul_comm,mul_left_comm] using counted
 
-set_option maxRecDepth 4096 in
-/-- Parseval on the unbalanced contribution with its original product cutoff,
-shifted divisor conditions, both weights and both modulus sums. -/
-theorem asymmetric_product_convolution :
-    ∃ C : ℝ, 0<C ∧ ∀ L X T V : ℕ, 2≤L → T≤2*L^400 → V≤2*L^200 →
-      ∀ (R : Finset ℕ) (S : ℕ → Finset ℕ), R⊆Ioc (L^150/2) (L^150) →
-      (∀ r ∈ R, S r⊆Ioc (L^90/2) (L^90)) → (∀ r ∈ R, ∀ s ∈ S r, (r*s).Coprime 2) →
-      ∀ w : ℕ → ℕ → ℂ, (∀ r ∈ R, ∀ s ∈ S r, ‖w r s‖≤1) →
-      ∀ f g : ℕ → ℂ, SieveCoefficient f → SieveCoefficient g →
-      ∀ (m : ℕ) [NeZero m], ∀ h : ZMod m → ℂ, (∑ k : ZMod m, ‖h k‖^2)≤(L:ℝ)^600 →
-      ∀ η : ℝ, 0<η →
-      let F := fun b : ZMod m => productShiftedBlock X T V R S w f g ((b.val:ℝ)/m)
-      (((univ : Finset (ZMod m)).filter (fun n => η*(L:ℝ)^600 <
-        ‖PrimeFourier.band (centralBand m (L^600)) F h n‖)).card:ℝ)
-        ≤ C*(2+Real.log (T+1:ℕ))^2*(L:ℝ)^598/η^2 := by
-  obtain ⟨C,hC,hb⟩ := asymmetric_product_bound
-  refine ⟨C^2,sq_pos_of_pos hC,?_⟩
-  intro L X T V hL hT hV R S hR hS ho w hw f g hf hg m _ h hh η hη
-  let F := fun b : ZMod m => productShiftedBlock X T V R S w f g ((b.val:ℝ)/m)
-  let N : ℝ := ((L^600:ℕ):ℝ)
-  let B := centralBand m (L^600)
-  let H := 2+Real.log (T+1:ℕ)
-  let E := (univ : Finset (ZMod m)).filter (fun n => η*N < ‖PrimeFourier.band B F h n‖)
-  have h0 : (0:ℝ)<L := by exact_mod_cast (by omega : 0<L)
-  have hN : (0:ℝ)<N := by
-    dsimp only [N]
-    exact Nat.cast_pos.mpr (pow_pos ((by decide : 0<2).trans_le hL) 600)
-  have hbounds (b : ZMod m) (hb' : b∈B) : ‖F b‖ ≤ H*(C*(L:ℝ)^599) := by
-    obtain ⟨a,q,hcop,hq,ha⟩ := (mem_filter.mp hb').2
-    have he : ((L^600:ℕ):ℝ)^(1/3:ℝ)=(L:ℝ)^200 := by
-      rw [Nat.cast_pow,←Real.rpow_natCast (L:ℝ) 600,←Real.rpow_mul h0.le]
-      norm_num
-    dsimp only [DyadicScale] at hq
-    rw [he] at hq
-    exact hb L X T V q hL hT hV (by exact_mod_cast hq.1) (by exact_mod_cast hq.2)
-      _ a hcop ha R S hR hS ho w hw f g hf hg
-  have hh' : (∑ k : ZMod m, ‖h k‖^2)≤N := by simpa only [N,Nat.cast_pow] using hh
-  have hbnd := band_exception_mass B F h N _ η hN.le hη hbounds hh'
-  have hedge : ((univ : Finset (ZMod m)).filter (fun n => η*(L:ℝ)^600<‖PrimeFourier.band B F h n‖))=E := by
-    simp only [E,N,Nat.cast_pow]
-  change (((univ : Finset (ZMod m)).filter (fun n => η*(L:ℝ)^600<‖PrimeFourier.band B F h n‖)).card:ℝ) ≤ C^2*H^2*(L:ℝ)^598/η^2
-  rw [hedge]
-  apply (le_div_iff₀ (sq_pos_of_pos hη)).mpr
-  apply le_of_mul_le_mul_right (a:=N^2) _ (sq_pos_of_pos hN)
-  calc (E.card:ℝ)*η^2*N^2 = (E.card:ℝ)*(η*N)^2 := by ring
-       _ ≤ (H*(C*(L:ℝ)^599))^2*N := hbnd
-       _ = _ := by simp only [N,Nat.cast_pow]; ring
-
 private theorem factor_list_crossing (z K : ℕ) (l : List ℕ) (hz : ∀ p ∈ l, p ≤ z)
     (a : ℕ) (h : K ≤ a*l.prod) :
     ∃ r s : ℕ, r*s=a*l.prod ∧ a∣r ∧ K ≤ r ∧ r ≤ max a (K*z) := by
@@ -5578,69 +5173,6 @@ theorem rosser_modulus_split {z K m d : ℕ} (hd : d∣primorial z) (hsize : K �
     exact (Nat.prime_of_mem_primeFactors hp').dvd_primorial_iff.mp ((Nat.dvd_of_mem_primeFactors hp').trans hd)
   simpa only [Nat.prod_primeFactorsList hd0] using factor_list_crossing z K d.primeFactorsList hp m
     (by simpa only [Nat.prod_primeFactorsList hd0] using hsize)
-
-set_option maxRecDepth 4096 in
-/-- Across the Type II short-side range X to the one third through the square
-root of X, every actual long divisor m d admits an outer factor r and inner
-factor s. Both dispersion lengths have slack even if the short side is
-smaller than the whole modulus. Here X has scale L to the 600. -/
-theorem rosser_gap_modulus_split (L z m d T V : ℕ) (hL : 2 ≤ L) (hd : d∣primorial z)
-    (hz : z ≤ L^100) (hm : m ≤ L^192) (hdlo : L^240 ≤ 4*(m*d)) (hdhi : m*d ≤ 2*L^240)
-    (hvlo : L^200 ≤ V) (hvhi : V ≤ 2*L^300) (harea : L^600 ≤ 2*(T*V)) :
-    ∃ r s : ℕ, r*s=m*d ∧ m∣r ∧ V ≤ r*L^108 ∧ r*L^6 ≤ V ∧ r*s^2*L^6 ≤ T := by
-  let K := V/L^108+1
-  have hL0 := (by decide : 0<2).trans_le hL
-  have hL1 := (by decide : 1 ≤ 2).trans hL
-  have hpow (a b : ℕ) (h : a ≤ b) : L^a ≤ L^b := pow_le_pow_right₀ hL1 h
-  have hKlo : V ≤ K*L^108 := by
-    rw [mul_comm K]
-    exact (Nat.lt_mul_div_succ V (pow_pos hL0 108)).le
-  have hKhi : K*L^108 ≤ 2*V := calc
-    _ = V/L^108*L^108+L^108 := by dsimp only [K]; ring
-    _ ≤ V+V := Nat.add_le_add (Nat.div_mul_le_self ..) ((hpow 108 200 (by decide)).trans hvlo)
-    _ = _ := by ring
-  have hK' : V/L^108 ≤ 2*L^192 := Nat.le_of_mul_le_mul_right (calc
-    V/L^108*L^108 ≤ V := Nat.div_mul_le_self ..
-    _ ≤ 2*L^300 := hvhi
-    _ = (2*L^192)*L^108 := by ring) (pow_pos hL0 108)
-  have hconst : 12 ≤ L^48 := (by decide : 12 ≤ 2^4).trans ((Nat.pow_le_pow_left hL 4).trans (hpow 4 48 (by decide)))
-  have hsize : K ≤ m*d := by
-    have hcomp : 4*K ≤ L^240 := calc
-      _ ≤ 12*L^192 := by dsimp [K]; have := pow_pos hL0 192; omega
-      _ ≤ L^48*L^192 := Nat.mul_le_mul_right _ hconst
-      _ = _ := by ring
-    omega
-  obtain ⟨r,s,he,hdv,hr₁,hr₂⟩ := rosser_modulus_split hd hsize
-  have hr : 0<r := (Nat.succ_pos _).trans_le hr₁
-  have hcap : K*z*L^6 ≤ V := by
-    have hcf : 2*L^106 ≤ L^108 := calc
-      _ ≤ L^2*L^106 := Nat.mul_le_mul_right _ (hL.trans (by simpa only [pow_one] using hpow 1 2 (by decide)))
-      _ = _ := by ring
-    have h : 2*(K*z*L^6) ≤ K*L^108 := calc
-      _ ≤ 2*(K*L^100*L^6) := by gcongr
-      _ = K*(2*L^106) := by ring
-      _ ≤ _ := Nat.mul_le_mul_left _ hcf
-    omega
-  have hu : r*L^6 ≤ V := by
-    rcases le_max_iff.mp hr₂ with h | h
-    · exact (Nat.mul_le_mul_right _ (h.trans hm)).trans ((by ring : L^192*L^6=L^198).le.trans ((hpow _ _ (by decide)).trans hvlo))
-    · exact (Nat.mul_le_mul_right _ h).trans hcap
-  have h₈ : 8 ≤ L^6 := (by decide : 8 ≤ 2^6).trans (Nat.pow_le_pow_left hL 6)
-  have hlarge : (m*d)^2*L^6 ≤ T*K := by
-    apply Nat.le_of_mul_le_mul_right (c:=L^108) _ (pow_pos hL0 108)
-    have hle : 2*((m*d)^2*L^6*L^108) ≤ L^600 := calc
-      _ ≤ 2*((2*L^240)^2*L^6*L^108) := by gcongr
-      _ = 8*L^594 := by ring
-      _ ≤ L^6*L^594 := Nat.mul_le_mul_right _ h₈
-      _ = _ := by ring
-    have hle' := hle.trans (harea.trans (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left T hKlo)))
-    rw [←Nat.mul_assoc T K] at hle'
-    omega
-  refine ⟨r,s,he,hdv,hKlo.trans (Nat.mul_le_mul_right _ hr₁),hu,?_⟩
-  apply Nat.le_of_mul_le_mul_left (c:=r) _ hr
-  calc r*(r*s^2*L^6) = (m*d)^2*L^6 := by rw [←he]; ring
-       _ ≤ T*r := hlarge.trans (Nat.mul_le_mul_left T hr₁)
-       _ = _ := Nat.mul_comm ..
 
 end SwitchedArcs
 
@@ -8461,69 +7993,6 @@ theorem rosser_chen_major_class (σ κ : ℝ) (hσ₀ : 0≤σ) (hσ : σ<1/2) (
   linarith only [div_le_div_of_nonneg_right hn (pow_nonneg hlog.le A),
     show (C₁+3*C₂)*(X+2:ℕ)/(Real.log L)^A=C₁*(X+2:ℕ)/(Real.log L)^A+3*(C₂*(X+2:ℕ)/(Real.log L)^A) by ring]
 
-/-- On a polylogarithmic family of reduced rational arcs, the error of the
-actual signed sieve is below the raw model's convolution scale at every
-target. The test function is arbitrary subject to its height bound. -/
-theorem rosser_major_convolution (σ κ : ℝ) (hσ₀ : 0≤σ) (hσ : σ<1/2) (hκ : 0<κ)
-    (k : ℕ) (η : ℝ) (hη : 0<η) :
-    ∃ T : ℕ, ∀ N L X z y W D : ℕ, T≤L → N/2≤L → L≤X → X≤N → 2≤z → z≤y →
-      y+1≤L+2 → ((X+2:ℕ):ℝ)^κ≤z → let ℓ := Real.log (L:ℝ)
-      ∀ (m : ℕ) [NeZero m] (S : Finset (ZMod m)) (d : ZMod m → ℕ) [∀ b, NeZero (d b)]
-      (u : (b : ZMod m) → ZMod (d b) → ℂ) (θ : ZMod m → ℝ),
-      (S.card:ℝ)≤ℓ^k → (∀ b ∈ S, d b*D≤⌊(L:ℝ)^σ⌋₊ ∧ (d b:ℝ)≤ℓ^k ∧ |θ b| *X≤ℓ^k ∧ unitPairTest (u b)) →
-      ∀ h : ZMod m → ℂ, (∀ v, ‖h v‖≤ℓ^k) → ∀ v : ZMod m,
-        ‖PrimeFourier.band S (fun b => weightedArcResidual (u b) (rosserChenWeight N z y W D)
-          (primePrincipal z y D (d b)) (upperPrincipal W D (d b)) z y L X (θ b)) h v‖ ≤ η*X/ℓ^4 := by
-  let A := k*4+5
-  obtain ⟨C,hC,T₀,hT₀,hc⟩ := rosser_chen_major_class σ κ hσ₀ hσ hκ A (by dsimp [A]; omega)
-  let P := 1+2*Real.pi
-  have hP : 0<P := by dsimp [P]; positivity
-  obtain ⟨T₁,hT₁⟩ := eventually_atTop.mp ((Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop
-    (max 1 (2*P*C/η)))
-  refine ⟨max T₀ T₁,?_⟩
-  intro N L X z y W D hL hNL hLX hXN hz hzy hyL hcut
-  dsimp only
-  intro m _ S d _ u θ hS hb h hh v
-  let ℓ := Real.log (L:ℝ)
-  let H := ℓ^k
-  let B := C*(X+2:ℕ)/ℓ^A
-  have ht := hT₁ L ((le_max_right ..).trans hL)
-  have hℓ : 1≤ℓ := (le_max_left ..).trans ht
-  have hℓp : 0<ℓ := zero_lt_one.trans_le hℓ
-  have hH : 1≤H := one_le_pow₀ hℓ
-  have hB : 0≤B := by dsimp [B]; positivity
-  have hbnd (b : ZMod m) (hmem : b∈S) :
-      ‖weightedArcResidual (u b) (rosserChenWeight N z y W D) (primePrincipal z y D (d b))
-        (upperPrincipal W D (d b)) z y L X (θ b)‖ ≤ (P*H)*H*B := by
-    obtain ⟨hd,hsize,hθ,hu⟩ := hb b hmem
-    have hp := weighted_arc_from_classes (u b) hu (rosserChenWeight N z y W D) (primePrincipal z y D (d b))
-      (upperPrincipal W D (d b)) z y L X (θ b) B hB (by
-        intro t hlt ht a ha ha'
-        have htcut := (Real.rpow_le_rpow (Nat.cast_nonneg (t+2))
-          (show ((t+2:ℕ):ℝ)≤(X+2:ℕ) by exact_mod_cast Nat.add_le_add_right ht 2) hκ.le).trans hcut
-        have he := hc N L t z y W D (d b) a.val ((le_max_left ..).trans hL) hNL hlt.le (ht.trans hXN)
-          hz hzy hyL htcut (NeZero.pos _) ha ha' hd
-        exact he.trans (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left
-          (by exact_mod_cast Nat.add_le_add_right ht 2) hC.le) (pow_nonneg hℓp.le A)))
-    have hphase : 1+2*Real.pi*|θ b| *X≤P*H := by
-      change |θ b| *X≤H at hθ
-      dsimp only [P]; nlinarith only [mul_le_mul_of_nonneg_left hθ (by positivity : 0≤2*Real.pi),hH]
-    exact hp.trans (mul_le_mul_of_nonneg_right (mul_le_mul hphase hsize (Nat.cast_nonneg _) (by positivity)) hB)
-  refine (band_pointwise S _ h v hbnd hh).trans ?_
-  change (S.card:ℝ)*((P*H)*H*B)*H≤η*X/ℓ^4
-  have h2 : ((X+2:ℕ):ℝ)≤2*X := by exact_mod_cast (show X+2≤2*X by omega)
-  have hsmall : (2*P*C)/ℓ≤η := (div_le_iff₀ hℓp).mpr (by
-    have hmax := (div_le_iff₀ hη).mp ((le_max_right 1 _).trans ht)
-    change 2*P*C≤ℓ*η at hmax
-    linarith only [hmax])
-  have he : ℓ^A = (ℓ^k)^4*ℓ^5 := by simp only [A,pow_add,pow_mul]
-  calc
-    _ ≤ H*((P*H)*H*(C*(2*X)/ℓ^A))*H := by
-      dsimp only [B]; gcongr
-    _ = ((2*P*C)/ℓ)*((X:ℝ)/ℓ^4) := by dsimp only [H]; rw [he]; field_simp
-    _ ≤ η*((X:ℝ)/ℓ^4) := mul_le_mul_of_nonneg_right hsmall (by positivity)
-    _ = _ := by ring
-
 open ArithmeticFunction DirichletCharacter
 
 private theorem mangoldt_trig_nonneg {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) {s : ℝ} (hs : 1<s) :
@@ -8651,64 +8120,6 @@ theorem no_real_exceptional_zero :
   have hsu : s-1=u := by dsimp only [s]; ring
   rw [hsu,add_mul,div_mul_cancel₀ _ hu.ne',show 40/(11*u)*u=40/11 by field_simp] at h
   linarith only [h,hau]
-
-/-- At the power scales of the two-form comparison, the exceptional real
-character is excluded with the same quality at every large N. -/
-theorem unexceptional_chen_scales (quality d₀ : ℝ) (hqualitypos : 0<quality) (hd₀ : 0<d₀) :
-    ∃ δ : ℝ, 0<δ ∧ δ<d₀ ∧ 0<quality*δ^2 ∧ quality*δ^2<1 ∧ ∀ᶠ N : ℕ in atTop,
-      let R := (N:ℝ)^(δ^3)
-      let P := (N:ℝ)^δ
-      let D := (N:ℝ)^(δ^3/100)
-      3≤R^2 ∧ Real.exp (Real.sqrt (Real.log N))≤R^40 ∧ R^40≤P ∧ P≤(N:ℝ)^(1/5:ℝ) ∧
-      D*((N:ℝ)*R^(-(1/3:ℝ)))≤(N:ℝ)^(1-δ^3/4) ∧
-      ∀ (q : ℕ) [NeZero q], (q:ℝ)≤R^2 → ∀ (χ : DirichletCharacter ℂ q) (β : ℝ),
-        1-quality*δ^2/Real.log (R^2)≤β → β<1 → χ.LFunction (β:ℂ)≠0 := by
-  obtain ⟨κ,hκ,hκ₁,hZ⟩ := no_real_exceptional_zero
-  let δ := min (d₀/2) (min (1/10) (κ/(quality+1)))
-  have hδ : 0<δ := lt_min (by positivity) (lt_min (by norm_num) (by positivity))
-  have hδ₀ := min_le_left (d₀/2) (min (1/10) (κ/(quality+1)))
-  have hδs : δ≤1/10 := (min_le_right ..).trans (min_le_left ..)
-  have hδκ : δ≤κ/(quality+1) := (min_le_right ..).trans (min_le_right ..)
-  have hquality : quality*δ^2≤κ := by
-    have he := (le_div_iff₀ (by positivity : 0<quality+1)).mp hδκ
-    nlinarith only [he,hδ,mul_nonneg (mul_nonneg hqualitypos.le hδ.le) (by linarith : 0≤1-δ)]
-  refine ⟨δ,hδ,(show δ≤d₀/2 from hδ₀).trans_lt (by linarith),by positivity,hquality.trans_lt hκ₁,?_⟩
-  let γ := 40*δ^3
-  have hγ : 0<γ := by dsimp [γ]; positivity
-  have hℓ := (Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop ((1/γ)^2)
-  have hR := ((tendsto_rpow_atTop (by positivity : 0<δ^3)).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
-  filter_upwards [hℓ,hR,eventually_ge_atTop (2:ℕ)] with N hlog hR hN
-  let R := (N:ℝ)^(δ^3)
-  have hx : (1:ℝ)≤N := by exact_mod_cast (show 1≤N by omega)
-  have hx₀ := zero_lt_one.trans_le hx
-  have ht : 0≤Real.log (N:ℝ) := Real.log_nonneg hx
-  change 2≤R at hR
-  change (1/γ)^2≤Real.log (N:ℝ) at hlog
-  have hlev : 3≤R^2 := by nlinarith only [hR,sq_nonneg (R-2)]
-  dsimp only
-  refine ⟨hlev,?_,?_,Real.rpow_le_rpow_of_exponent_le hx (by linarith),?_,?_⟩
-  · have hs := Real.sqrt_le_sqrt hlog
-    rw [Real.sqrt_sq (by positivity : 0≤1/γ)] at hs
-    have hp : 1≤γ*Real.sqrt (Real.log (N:ℝ)) := by
-      have := (div_le_iff₀ hγ).mp hs; linarith
-    have hmul := mul_le_mul_of_nonneg_right hp (Real.sqrt_nonneg (Real.log (N:ℝ)))
-    rw [one_mul,mul_assoc,←sq,Real.sq_sqrt ht] at hmul
-    rw [←Real.rpow_mul_natCast hx₀.le,Real.rpow_def_of_pos hx₀]
-    apply Real.exp_le_exp.mpr
-    dsimp only [γ] at hmul
-    push_cast; linarith
-  · rw [←Real.rpow_mul_natCast hx₀.le]
-    apply Real.rpow_le_rpow_of_exponent_le hx
-    have hsq := pow_le_pow_left₀ hδ.le hδs 2
-    have h := mul_le_mul_of_nonneg_right hsq hδ.le
-    norm_num at h ⊢
-    nlinarith only [h,hδ]
-  · rw [←Real.rpow_mul hx₀.le,show (N:ℝ)*(N:ℝ)^(δ^3 * -(1/3:ℝ))=(N:ℝ)^(1+δ^3 * -(1/3:ℝ)) by rw [Real.rpow_add hx₀,Real.rpow_one],←Real.rpow_add hx₀]
-    apply Real.rpow_le_rpow_of_exponent_le hx
-    nlinarith only [pow_pos hδ 3]
-  · intro q _ hq χ β hβ hβ₁
-    apply hZ (R^2) hlev q hq χ β _ hβ₁
-    exact (sub_le_sub_left (div_le_div_of_nonneg_right hquality (Real.log_nonneg (by linarith))) 1).trans hβ
 
 end CommonModel
 
@@ -31230,59 +30641,6 @@ noncomputable section
 open RoughModel ChenSieve Complex MeasureTheory
 open scoped ContDiff
 
-/-- Both switched bands with their actual block coefficients, the full
-power range of nonprincipal conductors and the two Chen loss weights. -/
-theorem switched_centered_columns (G : ℝ → ℝ) (hG : ContDiff ℝ ∞ G) (hs : HasCompactSupport G)
-    (hzero : ∀ t : ℝ, 2 < t → G t=0) {ρ : ℝ} (hρ : 0 < ρ) :
-    ∀ᶠ U : ℕ in atTop, ∃ γ : ℝ, 0 < γ ∧ ∀ᶠ X : ℕ in atTop,
-    let P := cut X U
-    let R := (X:ℝ)^γ
-    let Q := ⌊R^2⌋₊
-    let z := cut X 10
-    let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-    let c₁ := tripleUpperScale X z y y
-    let c₂ := tripleUpperScale X y (3*X) y
-    R^40 ≤ P ∧ R^64 ≤ (X:ℝ) ∧ (P^500)^100 ≤ X ∧ c₁+2*c₂ ≤ 139/200 ∧
-    1/2500 ≤ normalizedLowerAtFive -
-      (∫ t in (1/10:ℝ)..(8/25:ℝ), normalizedUpperFactor (5-10*t)/(2*t)) -
-      (3/10)*normalizedUpperFactor 3*(c₁+2*c₂) ∧
-    ∀ D m : ℕ, P^500 ≤ D → D^100 ≤ X → 5*X ≤ 4*m → 4*m ≤ 7*X → Nat.mod m 6=4 → Compatible m →
-    ∀ (shift i j k : Bool) (w h : ℕ → ℝ),
-    let s : ℕ := if shift then 2 else 0
-    let t : ℕ := if shift then 0 else 2
-    (∀ n∈Ioc (X/2) X, |w n| ≤ |betaWeight P D i (n+t)|) →
-    Majorized h (fun n => |betaWeight P D j n| * |betaWeight P D k (n+2)|) →
-    let err := fun lo hi (c : ℝ) => convolution (inWindow (X/2) X (fun n =>
-      centeredPrimitiveError G R X P Q lo hi y (n+s) (c:ℂ)*w n)) h m
-    |err z y c₁|+2*|err y (3*X) c₂| ≤
-      ρ*convolution (restrictCubes 7 (modelWeight X P)) (restrictCubes 13 (modelWeight X P)) m := by
-  have cols := centered_primitive_test_margin G hG hs hzero (by norm_num : (0:ℝ) < 1/10) (by norm_num)
-    (div_pos hρ (by norm_num : (0:ℝ) < 3))
-  filter_upwards [cols] with U hU
-  obtain ⟨γ,hγ,est⟩ := hU
-  refine ⟨γ,hγ,?_⟩
-  filter_upwards [est,switched_block_coefficient,eventually_ge_atTop (128^4:ℕ)] with X he co hx
-  intro P R Q z y c₁ c₂
-  obtain ⟨hier,level,possible,he⟩ := he
-  have x1 : (1:ℝ) ≤ X := by exact_mod_cast (show 1 ≤ X by omega)
-  have zle : z ≤ y := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1 (by norm_num : (1:ℝ)/10 ≤ 8/25))
-  have q1 : 1 ≤ Q := Nat.le_floor (one_le_pow₀ (Real.one_le_rpow x1 hγ.le))
-  have q2 : (Q:ℝ) ≤ R^2 := Nat.floor_le (sq_nonneg _)
-  have t₁ : 0 ≤ c₁ := (smooth_triple_scale X X 0 z y y hx le_rfl (by omega) (by omega)).1
-  have t₂ : 0 ≤ c₂ := (smooth_triple_scale X X 0 y (3*X) y hx le_rfl (by omega) (by omega)).1
-  change c₁+2*c₂ ≤ 139/200 at co
-  refine ⟨hier,level,possible,co,strict_switch_margin co,?_⟩
-  intro D m hPD hDX hm₁ hm₂ h6 hloc shift i j k w h s t hw hh err
-  have C₁ : ‖(c₁:ℂ)‖ ≤ 1 := by rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg t₁]; linarith only [co,t₂]
-  have C₂ : ‖(c₂:ℂ)‖ ≤ 1 := by rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg t₂]; linarith only [co,t₁]
-  have A := he D Q z y y m hPD hDX q1 q2 le_rfl hm₁ hm₂ h6 hloc _ C₁ shift i j k w h hw hh
-  have B := he D Q y (3*X) y m hPD hDX q1 q2 zle hm₁ hm₂ h6 hloc _ C₂ shift i j k w h hw hh
-  let M := convolution (restrictCubes 7 (modelWeight X P)) (restrictCubes 13 (modelWeight X P)) m
-  change |err z y c₁| ≤ ρ/3*M at A
-  change |err y (3*X) c₂| ≤ ρ/3*M at B
-  change _ ≤ ρ*M
-  linarith only [A,B]
-
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.Gallagher
 
@@ -31369,91 +30727,6 @@ noncomputable section
 
 open RoughModel ChenSieve Complex MeasureTheory
 open scoped ContDiff
-
-/-- Separate the cutoff in the primitive model from the cutoff on the
-three pre-sieved forms. The minimal pre-sieve level then still satisfies
-D^100 ≤ R, as required when multiplying a Fourier residual by its divisors. -/
-theorem separated_switched_columns (G : ℝ → ℝ) (hG : ContDiff ℝ ∞ G) (hs : HasCompactSupport G)
-    (hzero : ∀ t : ℝ, 2 < t → G t=0) {ρ : ℝ} (hρ : 0 < ρ) :
-    ∀ᶠ V : ℕ in atTop, ∀ᶠ U : ℕ in atTop, ∀ᶠ X : ℕ in atTop,
-    let P₀ := cut X V
-    let P₁ := cut X (U^2)
-    let R := (X:ℝ)^(1/(U:ℝ))
-    let Q := ⌊R^2⌋₊
-    let z := cut X 10
-    let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-    let c₁ := tripleUpperScale X z y y
-    let c₂ := tripleUpperScale X y (3*X) y
-    R^40 ≤ P₀ ∧ R^64 ≤ (X:ℝ) ∧ (((P₁^500)^100:ℕ):ℝ) ≤ R ∧ c₁+2*c₂ ≤ 139/200 ∧
-    1/2500 ≤ normalizedLowerAtFive -
-      (∫ t in (1/10:ℝ)..(8/25:ℝ), normalizedUpperFactor (5-10*t)/(2*t)) -
-      (3/10)*normalizedUpperFactor 3*(c₁+2*c₂) ∧
-    ∀ D m : ℕ, P₁^500 ≤ D → (D:ℝ)^100 ≤ R → 5*X ≤ 4*m → 4*m ≤ 7*X → Nat.mod m 6=4 → Compatible m →
-    ∀ (shift i j k : Bool) (w h : ℕ → ℝ),
-    let s : ℕ := if shift then 2 else 0
-    let t : ℕ := if shift then 0 else 2
-    (∀ n∈Ioc (X/2) X, |w n| ≤ |betaWeight P₁ D i (n+t)|) →
-    Majorized h (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) →
-    let err := fun lo hi (c : ℝ) => convolution (inWindow (X/2) X (fun n =>
-      centeredPrimitiveError G R X P₀ Q lo hi y (n+s) (c:ℂ)*w n)) h m
-    |err z y c₁|+2*|err y (3*X) c₂| ≤
-      ρ*convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m := by
-  obtain ⟨A,hA,tests⟩ := beta_test_model_error
-  obtain ⟨U₀,hU₀⟩ := eventually_atTop.mp tests
-  filter_upwards [eventually_ge_atTop (50000:ℕ)] with V hV
-  let K := 2*V
-  have K0 : 0 < K := by dsimp only [K]; omega
-  obtain ⟨b,hb,points⟩ := centered_pointwise_rate G hG hs hzero K K0 (by norm_num : (0:ℝ)<1/10) (by norm_num)
-  filter_upwards [eventually_ge_atTop (max (80*V) U₀),separated_accuracy A b (ρ/3) hA hb (by positivity)] with U hu accuracy
-  have huv : 80*V ≤ U := (le_max_left ..).trans hu
-  have u₀ : (0:ℝ) < U := by exact_mod_cast (show 0 < U by omega)
-  have u2 : U ≤ U^2 := by rw [sq]; exact Nat.le_mul_of_pos_right _ (by omega)
-  have level := large_cutoff_parameters (U^2) (by omega)
-  let γ := 1/((2*U^2:ℕ):ℝ)
-  let η := ((U:ℝ)^6)⁻¹
-  have g0 : 0 < γ := one_div_pos.mpr (by push_cast; positivity : (0:ℝ) < ((2*U^2:ℕ):ℝ))
-  have e0 : 0 < η := inv_pos.mpr (pow_pos u₀ 6)
-  obtain ⟨pay,pick⟩ := accuracy
-  obtain ⟨θ,B,R₀,hθ,hB,hR₀,cap,norm⟩ := points η e0
-  have high := pick θ hθ cap
-  have ht := hU₀ (U^2) (((le_max_right ..).trans hu).trans u2)
-  have Rgrow := ((tendsto_rpow_atTop (one_div_pos.mpr u₀)).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop R₀
-  filter_upwards [ht,norm,level,large_cutoff_parameters V hV,Rgrow,switched_block_coefficient,
-    CommonModel.logs_below_power 1 hB (one_div_pos.mpr u₀),eventually_ge_atTop (128^4:ℕ)] with X htest hpoint h₁ h₀ hR coeff hlog hX
-  intro P₀ P₁ R Q z y c₁ c₂
-  obtain ⟨hp₀,_,hD₀,hl₀,hK⟩ := h₀
-  obtain ⟨_,hp₁,_,hl₁,_⟩ := h₁
-  have x1 : (1:ℝ) ≤ X := by exact_mod_cast (show 1 ≤ X by omega)
-  obtain ⟨hier,l64,feasible,hg,hg'⟩ := separated_levels hV huv (by omega : 1 ≤ X) hl₀
-  have hr : 4 ≤ R := hR₀.trans hR
-  have gx : R ≤ X := Real.rpow_le_self_of_one_le x1 hg'
-  have q1 : 1 ≤ Q := Nat.le_floor (one_le_pow₀ (by linarith only [hr] : 1 ≤ R))
-  have q2 : (Q:ℝ) ≤ R^2 := Nat.floor_le (sq_nonneg _)
-  have zle : z ≤ y := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1 (by norm_num : (1:ℝ)/10 ≤ 8/25))
-  change c₁+2*c₂ ≤ 139/200 at coeff
-  have possible : (((P₁^500)^100:ℕ):ℝ) ≤ R := by
-    simp only [Nat.cast_pow] at feasible ⊢
-    exact feasible
-  refine ⟨hier,l64,possible,coeff,strict_switch_margin coeff,?_⟩
-  intro D m hd hDR hm₁ hm₂ h6 hloc shift i j k w h s t hw hh err
-  let M := convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m
-  rw [pow_one] at hlog
-  have part (lo hi : ℕ) (c : ℝ) (hl : z ≤ lo) (hc : ‖(c:ℂ)‖ ≤ 1) : |err lo hi c| ≤ ρ/3*M := by
-    let E n := centeredPrimitiveError G R X P₀ Q lo hi y (n+s) (c:ℂ)
-    have point n (hn : n∈Ioc (X/2) X) : |E n| ≤ η*radicalEnvelope R (n+s) := by
-      have non : 0 ≤ E n := add_nonneg (norm_nonneg _) (norm_nonneg _)
-      rw [abs_of_nonneg non]
-      exact hpoint P₀ Q lo hi y R hp₀ (four_cut_le hp₀ hD₀) hK hR l64 hlog (Real.rpow_le_rpow_of_exponent_le x1 high)
-        q1 q2 hl n s _ hn (by dsimp only [s]; split <;> decide) hc
-    have up := htest γ η g0 (hg.trans hg') e0.le D m R hp₁ hd (by exact_mod_cast hDR.trans gx) hl₁
-      (by linarith only [hr]) (Real.rpow_le_rpow_of_exponent_le x1 hg) gx hm₁ hm₂ h6 hloc shift i j k E w h point hw hh
-    exact up.trans (mul_le_mul_of_nonneg_right pay (masked_model_nonnegative X P₁ m))
-  have t₁ : 0 ≤ c₁ := (smooth_triple_scale X X 0 z y y hX le_rfl (by omega) (by omega)).1
-  have t₂ : 0 ≤ c₂ := (smooth_triple_scale X X 0 y (3*X) y hX le_rfl (by omega) (by omega)).1
-  have h₁ := part z y c₁ le_rfl (by rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg t₁]; linarith only [coeff,t₂])
-  have h₂ := part y (3*X) c₂ zle (by rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg t₂]; linarith only [coeff,t₁])
-  change _ ≤ ρ*M
-  linarith only [h₁,h₂]
 
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.Gallagher
@@ -38803,6 +38076,607 @@ theorem chen_principal_comparison {ρ : ℝ} (rp : 0<ρ) :
     change S*(A*g*H)≤S*(B+K*A*(e*N)) at good
     rw [mul_add,cost] at good
     simpa only [mul_assoc] using good
+
+
+private theorem upper_dyadic_shell {n : ℕ} (np : 0<n) :
+    n∈Ioc (2^(Nat.clog 2 n)/2) (2^(Nat.clog 2 n)) := by
+  refine mem_Ioc.mpr ⟨?_,Nat.le_pow_clog (by decide) n⟩
+  rcases (show n=1 ∨ 1<n by omega) with rfl|h
+  · decide
+  have pos := Nat.clog_pos (by decide : 1<2) h
+  have pred := Nat.pow_pred_clog_lt_self 2 h
+  have eq : 2^(Nat.clog 2 n)=2^(Nat.clog 2 n).pred*2 := by
+    rw [←pow_succ]
+    exact congrArg (fun k : ℕ => (2:ℕ)^k) (Nat.succ_pred_eq_of_pos pos).symm
+  rw [eq,Nat.mul_div_cancel _ (by decide : 0<2)]
+  exact pred
+
+/-- Sum over all dyadic factorizations of the long moduli. A modulus is
+counted exactly once, even when several admissible factorizations exist. -/
+theorem long_moduli_typeII {T V c Q L : ℕ} (l2 : 2≤L)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L)
+    (A : Finset ℕ) (cap : A⊆Icc 1 Q) (unit : ∀ d∈A,c.Coprime d)
+    (allocation : ∀ d∈A,∃ r s : ℕ,r*s=d ∧ L^48≤r ∧ 2*r*L^6≤V ∧ 8*r*s^2*L^58≤T)
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    (∑ d∈A,‖dyadicBilinear T V d c f g θ‖)≤((Nat.clog 2 Q+1:ℕ):ℝ)^2*(32*((T:ℝ)*V)/(L:ℝ)^2) := by
+  let r (d : ℕ) := if hd : d∈A then (allocation d hd).choose else 1
+  let s (d : ℕ) := d/r d
+  have fact (d : ℕ) (hd : d∈A) : r d*s d=d ∧ 0<r d ∧ 0<s d ∧ L^48≤r d ∧ 2*r d*L^6≤V ∧ 8*r d*(s d)^2*L^58≤T := by
+    obtain ⟨b,prod,lo,hi,size⟩ := (allocation d hd).choose_spec
+    have rd : r d=(allocation d hd).choose := dite_eq_left hd
+    rw [←rd] at prod lo hi size
+    have rp := (pow_pos (by omega : 0<L) 48).trans_le lo
+    have sd : s d=b := by exact (congrArg (fun x => x/r d) prod.symm).trans (Nat.mul_div_cancel_left _ rp)
+    have dp := (mem_Icc.mp (cap hd)).1
+    have bp : 0<b := by
+      by_contra! neg
+      have z : b=0 := Nat.eq_zero_of_le_zero neg
+      have zero : 0=d := by simpa only [z,Nat.mul_zero] using prod
+      omega
+    exact ⟨sd ▸ prod,rp,sd ▸ bp,lo,hi,sd ▸ size⟩
+  let lab (d : ℕ) := (Nat.clog 2 (r d),Nat.clog 2 (s d))
+  let J := range (Nat.clog 2 Q+1)
+  have maps {d : ℕ} (hd : d∈A) : lab d∈J×ˢJ := by
+    obtain ⟨prod,rp,sp,_⟩ := fact d hd
+    have upper := (mem_Icc.mp (cap hd)).2
+    have rc := (Nat.le_mul_of_pos_right (r d) sp).trans (prod.le.trans upper)
+    have sc := (Nat.le_mul_of_pos_left (s d) rp).trans (prod.le.trans upper)
+    exact mem_product.mpr ⟨mem_range.mpr (Nat.lt_succ_of_le (Nat.clog_le_of_le_pow (rc.trans (Nat.le_pow_clog (by decide) Q)))),
+      mem_range.mpr (Nat.lt_succ_of_le (Nat.clog_le_of_le_pow (sc.trans (Nat.le_pow_clog (by decide) Q))))⟩
+  let F d := ‖dyadicBilinear T V d c f g θ‖
+  let H := 32*((T:ℝ)*V)/(L:ℝ)^2
+  have box (b : ℕ×ℕ) : (∑ d∈A.filter (fun d => lab d=b),F d)≤H := by
+    let C := A.filter (fun d => lab d=b)
+    by_cases empty : C=∅
+    · change (∑ d∈C,F d)≤H
+      rw [empty,sum_empty]; dsimp only [H]; positivity
+    obtain ⟨d₀,member⟩ := nonempty_iff_ne_empty.mpr empty
+    let D := 2^b.1
+    let B := 2^b.2
+    let R := Ioc (D/2) D
+    let S := Ioc (B/2) B
+    have bins {d : ℕ} (w : d∈C) : r d∈R ∧ s d∈S := by
+      obtain ⟨hd,bid⟩ := mem_filter.mp w
+      have eqr := congrArg Prod.fst bid
+      have eqs := congrArg Prod.snd bid
+      dsimp only [lab] at eqr eqs
+      dsimp only [R,S,D,B]
+      rw [←eqr,←eqs]
+      exact ⟨upper_dyadic_shell (fact d hd).2.1,upper_dyadic_shell (fact d hd).2.2.1⟩
+    have ac := fact d₀ (mem_filter.mp member).1
+    have hr := mem_Ioc.mp (bins member).1
+    have hs := mem_Ioc.mp (bins member).2
+    have dr : D≤2*r d₀ := by have h : D/2<r d₀ := hr.1; omega
+    have bs : B≤2*s d₀ := by have h : B/2<s d₀ := hs.1; omega
+    have sz : D*B^2*L^58≤T := (Nat.mul_le_mul_right _ (Nat.mul_le_mul dr (Nat.pow_le_pow_left bs 2))).trans
+      ((show (2*r d₀)*(2*s d₀)^2*L^58=8*r d₀*(s d₀)^2*L^58 by ring).le.trans ac.2.2.2.2.2)
+    let P := (R×ˢS).filter (fun x => c.Coprime (x.1*x.2))
+    let pair d := (r d,s d)
+    have sub : C.image pair⊆P := by
+      intro x hx; obtain ⟨d,hd,rfl⟩ := mem_image.mp hx
+      have h := (mem_filter.mp hd).1
+      exact mem_filter.mpr ⟨mem_product.mpr (bins hd),(fact d h).1.symm ▸ unit d h⟩
+    have inj : Set.InjOn pair C := by
+      intro d hd e he same
+      exact (fact d (mem_filter.mp hd).1).1.symm.trans ((congrArg (fun w : ℕ×ℕ => w.1*w.2) same).trans (fact e (mem_filter.mp he).1).1)
+    have eq : (∑ x∈C.image pair,F (x.1*x.2))=∑ d∈C,F d := by
+      rw [sum_image inj]; apply sum_congr rfl; intro d hd
+      exact congrArg F (fact d (mem_filter.mp hd).1).1
+    have save := joint_typeII_minor_box T V c D B L l2 (pow_pos (by decide) _)
+      (ac.2.2.2.1.trans hr.2) ((Nat.mul_le_mul_right _ dr).trans ac.2.2.2.2.1) sz θ a q hc ha left right logq divs
+      R (fun r => S.filter (fun s => c.Coprime (r*s))) (Subset.rfl) (fun _ _ => filter_subset ..)
+      (fun _ _ _ h => (mem_filter.mp h).2) f g hf hg
+    have sumP : (∑ x∈P,F (x.1*x.2))≤H := by
+      dsimp only [P]; rw [sum_filter,sum_product]
+      simp_rw [sum_filter] at save
+      exact (le_div_iff₀ (by positivity : (0:ℝ)<(L:ℝ)^2)).mpr save
+    exact eq.ge.trans ((sum_le_sum_of_subset_of_nonneg sub (fun _ _ _ => norm_nonneg _)).trans sumP)
+  rw [←sum_fiberwise_of_maps_to (fun _ h => maps h) F]
+  calc
+    _ ≤ ∑ _b∈J×ˢJ,H := sum_le_sum (fun b _ => box b)
+    _ = _ := by simp [J,H,card_product,pow_two]
+
+private theorem unrestricted_typeII {T V L : ℕ} (l2 : 2≤L) (tl : L^40≤T) (vl : L^40≤V)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    ‖dyadicBilinear T V 1 0 f g θ‖*(L:ℝ)^18≤20*((T:ℝ)*V) := by
+  let l : ℝ := L
+  have lp : 0<l := by change (0:ℝ)<L; exact_mod_cast (by omega : 0<L)
+  have l1 : 1≤l := by change (1:ℝ)≤L; exact_mod_cast (by omega : 1≤L)
+  have ord (i j : ℕ) (ij : i≤j) : L^i≤L^j := Nat.pow_le_pow_right (by omega) ij
+  have tp : 0<T := (pow_pos (by omega : 0<L) _).trans_le tl
+  have vp : 0<V := (pow_pos (by omega : 0<L) _).trans_le vl
+  have qp := (pow_pos (by omega : 0<L) _).trans_le left
+  have right' : (q:ℝ)≤((T+1:ℕ):ℝ)*(V+1:ℕ)/l^40 := by
+    apply (le_div_iff₀ (pow_pos lp _)).mpr
+    change (q:ℝ)*(L:ℝ)^40≤((T+1:ℕ):ℝ)*(V+1:ℕ)
+    exact_mod_cast ((Nat.mul_le_mul_left q (ord 40 58 (by decide))).trans (right.trans
+      (by rw [Nat.mul_comm V T]; exact Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _))))
+  have good := long_typeII_minor_saving (T+1) (V+1) 1 0 (Nat.succ_pos _) (by decide) (by decide)
+    (SwitchedArcs.window T f) (SwitchedArcs.window V g) (SwitchedArcs.window_norm hf) (SwitchedArcs.window_norm hg)
+    θ a q qp hc (by simpa only [Nat.cast_one,one_pow,mul_one] using ha) (l^40) (pow_pos lp _)
+    (by dsimp only [l]; exact_mod_cast (tl.trans (Nat.le_succ T))) (by dsimp only [l]; exact_mod_cast (vl.trans (Nat.le_succ V)))
+    (by dsimp only [l]; exact_mod_cast ((ord 40 48 (by decide)).trans left)) right'
+  rw [SwitchedArcs.dyadic_as_box T V 1 0 (by decide)]
+  simp only [Nat.div_one]
+  let Z := ‖congruenceBilinear (T+1) (V+1) 1 0 (SwitchedArcs.window T f) (SwitchedArcs.window V g) θ‖
+  let N := (T:ℝ)*V
+  have z0 : 0≤Z := norm_nonneg _
+  have n0 : 0≤N := by dsimp only [N]; positivity
+  have sz : ((T+1:ℕ):ℝ)*(V+1:ℕ)≤4*N := by
+    have bounds := Nat.mul_le_mul (show T+1≤2*T by omega) (show V+1≤2*V by omega)
+    have val : (T+1)*(V+1)≤4*(T*V) := bounds.trans_eq (by ring)
+    dsimp only [N]
+    exact_mod_cast val
+  simp only [Nat.cast_one,one_mul] at good
+  have metric := (le_div_iff₀ (pow_pos lp 40)).mp good
+  have q1 : (1:ℝ)≤q := by exact_mod_cast qp
+  have qlog : 0≤1+Real.log (2*(q:ℝ)) := by linarith only [Real.log_nonneg (by linarith only [q1] : (1:ℝ)≤2*q)]
+  have loss : Z^2*l^36≤288*N^2 := by
+    apply le_of_mul_le_mul_right (a:=l) _ lp
+    calc
+      Z^2*l^36*l≤Z^2*l^40 := by rw [mul_assoc,←pow_succ]; exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ l1 (by decide : 37≤40)) (sq_nonneg _)
+      _ ≤ _ := metric
+      _ ≤ 18*(4*N)^2*l := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) sz 2) (by norm_num)) qlog |>.trans
+        (mul_le_mul_of_nonneg_left logq (by positivity))
+      _ = _ := by ring
+  change Z*l^18≤20*N
+  apply le_of_sq_le_sq _ (by positivity)
+  calc
+    (Z*l^18)^2 = Z^2*l^36 := by ring
+    _ ≤ 288*N^2 := loss
+    _ ≤ _ := by nlinarith only [sq_nonneg N]
+
+private theorem short_modulus_typeII {T V L d c : ℕ} (l2 : 2≤L) (dp : 0<d) (tl : L^40≤T) (vl : L^40≤V)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    ‖dyadicBilinear T V d c f g θ‖*(L:ℝ)^18≤(d:ℝ)*(20*((T:ℝ)*V)) := by
+  let F (r t : ℕ) := if Nat.mod t d=r then f t else 0
+  let G (r v : ℕ) := if Nat.ModEq d (r*v) c then g v else 0
+  let H r := dyadicBilinear T V 1 0 (F r) (G r) θ
+  have eq : dyadicBilinear T V d c f g θ=∑ r∈range d,H r := by
+    dsimp only [H,dyadicBilinear]
+    rw [sum_comm (s:=range d) (t:=Ioc (T/2) T)]
+    apply sum_congr rfl; intro t ht
+    rw [sum_eq_single (s:=range d) (Nat.mod t d)]
+    · apply sum_congr rfl; intro v _
+      have equiv : Nat.ModEq d ((Nat.mod t d)*v) c ↔ Nat.ModEq d (t*v) c := ⟨fun h => ((Nat.mod_modEq t d).mul_right v).symm.trans h,fun h => ((Nat.mod_modEq t d).mul_right v).trans h⟩
+      by_cases on : Nat.ModEq d (t*v) c <;> simp [F,G,equiv,on,Nat.modEq_one]
+    · intro r _ h
+      simp [F,Ne.symm h,Nat.modEq_one]
+    · intro h
+      exact (h (mem_range.mpr (Nat.mod_lt _ dp))).elim
+  have bound (r : ℕ) : ‖H r‖*(L:ℝ)^18≤20*((T:ℝ)*V) :=
+    unrestricted_typeII l2 tl vl θ a q hc ha left right logq (F r) (G r)
+      (fun t ht => by dsimp only [F]; split_ifs <;> simp [hf t ht]) (fun v hv => by dsimp only [G]; split_ifs <;> simp [hg v hv])
+  rw [eq]
+  calc
+    _ ≤ (∑ r∈range d, ‖H r‖)*(L:ℝ)^18 := mul_le_mul_of_nonneg_right (norm_sum_le ..) (by positivity)
+    _ = _ := sum_mul ..
+    _ ≤ ∑ _r∈range d,20*((T:ℝ)*V) := sum_le_sum (fun r _ => bound r)
+    _ = _ := by simp
+
+private theorem medium_moduli_typeII {T V c Q L : ℕ} (l2 : 2≤L) (order : V≤T)
+    (slack : 4*Q^2*L^18≤T*V) (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ))
+    (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2) (left : L^48≤q) (right : q*L^58≤V*T)
+    (A : Finset ℕ) (cap : A⊆Icc 1 Q) (unit : ∀ d∈A,c.Coprime d)
+    (extent : ∀ d∈A,L^7≤d ∧ 2*d*L^2≤V)
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    (∑ d∈A,‖dyadicBilinear T V d c f g θ‖)≤((Nat.clog 2 Q+1:ℕ):ℝ)*
+      (144*(T:ℝ)*V*(1+Real.log (2*(T*V:ℕ)))/L) := by
+  have lp : 0<L := by omega
+  let J := range (Nat.clog 2 Q+1)
+  let F d := ‖dyadicBilinear T V d c f g θ‖
+  let H := 144*(T:ℝ)*V*(1+Real.log (2*(T*V:ℕ)))/L
+  have vpos : 0<V*T := (Nat.mul_pos ((pow_pos lp 48).trans_le left) (pow_pos lp 58)).trans_le right
+  have n1 : (1:ℝ)≤2*(T*V:ℕ) := by exact_mod_cast (show 1≤2*(T*V) by rw [Nat.mul_comm T V]; omega)
+  have hlog := Real.log_nonneg n1
+  have maps {d : ℕ} (hd : d∈A) : Nat.clog 2 d∈J := mem_range.mpr (Nat.lt_succ_of_le (Nat.clog_le_of_le_pow
+    ((mem_Icc.mp (cap hd)).2.trans (Nat.le_pow_clog (by decide) Q))))
+  have qh : 2*q*L^16≤T*V := by
+    have ord := Nat.pow_le_pow_right (n:=L) lp (by decide : 17≤58)
+    have g : 2*L^16≤L^58 := (Nat.mul_le_mul_right (L^16) l2).trans ((show L*L^16=L^17 by ring).le.trans ord)
+    calc
+      _ = q*(2*L^16) := by ring
+      _ ≤ q*L^58 := Nat.mul_le_mul_left _ g
+      _ ≤ _ := right.trans_eq (Nat.mul_comm ..)
+  have box i : (∑ d∈A.filter (fun d => Nat.clog 2 d=i),F d)≤H := by
+    let B := A.filter (fun d => Nat.clog 2 d=i)
+    by_cases empty : B=∅
+    · change (∑ d∈B,F d)≤H; rw [empty,sum_empty]; dsimp only [H]; positivity
+    let D := 2^i
+    have bins {d : ℕ} (w : d∈B) : d∈Ioc (D/2) D := by
+      obtain ⟨hd,bid⟩ := mem_filter.mp w
+      dsimp only [D]; rw [←bid]; exact upper_dyadic_shell (mem_Icc.mp (cap hd)).1
+    obtain ⟨d,hd⟩ := nonempty_iff_ne_empty.mpr empty
+    have ad := (mem_filter.mp hd).1
+    have dr := mem_Ioc.mp (bins hd)
+    have dq : D≤2*d := by omega
+    have dQ := dq.trans (Nat.mul_le_mul_left 2 (mem_Icc.mp (cap ad)).2)
+    have ext' := extent d ad
+    have short : L^2*D≤V := (Nat.mul_le_mul_left _ dq).trans ((Nat.mul_comm ..).le.trans ext'.2)
+    have area : L^18*D^2≤T*V := (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left dQ 2)).trans
+      ((show L^18*(2*Q)^2=4*Q^2*L^18 by ring).le.trans slack)
+    exact dyadic_all_minor_denominators θ a q hc ha D L T V lp (ext'.1.trans dr.2)
+      ((Nat.pow_le_pow_right lp (by decide : 16≤48)).trans left) qh (short.trans order) short area
+      B (fun d hd => mem_Ioc.mpr ⟨lt_of_le_of_lt (by omega : D/4≤D/2) (mem_Ioc.mp (bins hd)).1,(mem_Ioc.mp (bins hd)).2⟩)
+      (fun _ => c) (fun d hd => unit d (mem_filter.mp hd).1) f g hf hg
+  rw [←sum_fiberwise_of_maps_to (fun _ h => maps h) F]
+  calc
+    _ ≤ ∑ _i∈J,H := sum_le_sum (fun i _ => box i)
+    _ = _ := by simp [J,H]
+
+/-- Positive odd (or otherwise coprime) moduli arising from the beta
+pre-sieve and a Rosser row at level D/m, before any dyadic cut on them. -/
+def rosserModulusSupport (P W D D₁ c : ℕ) (M : Finset ℕ) (upper : Bool) : Finset ℕ :=
+  (Icc 1 (D₁*D)).filter (fun n => c.Coprime n ∧ ∃ m∈M,∃ e∈Icc 1 D₁,
+    ∃ d∈bandRows P W (D/m),bandCoefficient P W (D/m) upper d≠0 ∧ e*m*d=n)
+
+/-- Absolute Type II estimate on the entire modulus support of an actual
+Rosser row, including the union over all medium primes at level D/p. -/
+theorem all_rosser_moduli_typeII {T V c P W D D₁ L : ℕ} (M : Finset ℕ) (upper : Bool)
+    (l2 : 2≤L) (order : V≤T) (depth : L^40≤V) (lv : (2*L)^6≤V)
+    (medium : ∀ m∈M,D₁*m*(2*L)^6≤V ∧ (upper=false → W^2≤D/m))
+    (area : 8*(D₁*D)^2*(2*L)^66≤T*V) (shape : 4*(D₁*D)*(2*L)^56≤V^2)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L)
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    let Q := D₁*D
+    let J := ((Nat.clog 2 Q+1:ℕ):ℝ)
+    let N := (T:ℝ)*V
+    (∑ n∈rosserModulusSupport P W D D₁ c M upper,‖dyadicBilinear T V n c f g θ‖)≤
+      20*N/(L:ℝ)^4+J*(144*(T:ℝ)*V*(1+Real.log (2*(T*V:ℕ)))/L)+J^2*(32*N/(L:ℝ)^2) := by
+  intro Q J N
+  let A := rosserModulusSupport P W D D₁ c M upper
+  let F n := ‖dyadicBilinear T V n c f g θ‖
+  let S := A.filter (fun n => n<L^7)
+  let B := A\S
+  let I := B.filter (fun n => n*(2*L)^2<V)
+  let H := B\I
+  have ac : A⊆Icc 1 Q := filter_subset ..
+  have unit {n : ℕ} (h : n∈A) : c.Coprime n := (mem_filter.mp h).2.1
+  have sub : S⊆A := filter_subset ..
+  have bsub : B⊆A := sdiff_subset
+  have isub : I⊆B := filter_subset ..
+  have hsub : H⊆B := sdiff_subset
+  have lp : 0<L := by omega
+  have lr : (0:ℝ)<L := by exact_mod_cast lp
+  have short : (∑ n∈S,F n)≤20*N/(L:ℝ)^4 := by
+    have card : S.card≤L^7 := by
+      apply le_trans (card_le_card (t:=range (L^7)) (fun n h => mem_range.mpr (mem_filter.mp h).2))
+      rw [card_range]
+    have srow {n : ℕ} (h : n∈S) := short_modulus_typeII (c:=c) l2 (mem_Icc.mp (ac (sub h))).1 (depth.trans order) depth θ a q hc ha left right logq f g hf hg
+    have n0 : 0≤20*N := by dsimp only [N]; positivity
+    have z : (∑ n∈S,F n)*(L:ℝ)^18≤(L:ℝ)^14*(20*N) := calc
+      _ = _ := sum_mul ..
+      _ ≤ ∑ _n∈S,(L:ℝ)^7*(20*N) := sum_le_sum (fun n h => (srow h).trans (mul_le_mul_of_nonneg_right (by exact_mod_cast (mem_filter.mp h).2.le) n0))
+      _ = (S.card:ℝ)*((L:ℝ)^7*(20*N)) := by simp
+      _ ≤ _ := (mul_le_mul_of_nonneg_right (by exact_mod_cast card : (S.card:ℝ)≤(L:ℝ)^7) (mul_nonneg (pow_nonneg lr.le _) n0)).trans_eq (by ring)
+    apply (le_div_iff₀ (pow_pos lr _)).mpr
+    apply le_of_mul_le_mul_right (a:=(L:ℝ)^14) _ (pow_pos lr _)
+    calc
+      _ = (∑ n∈S,F n)*(L:ℝ)^18 := by ring
+      _ ≤ _ := z
+      _ = _ := mul_comm ..
+  have axis : 4*Q^2*L^18≤T*V := by
+    have pa := (Nat.pow_le_pow_left (by omega : L≤2*L) 18).trans (Nat.pow_le_pow_right (by omega) (by decide : 18≤66))
+    exact (Nat.mul_le_mul (Nat.mul_le_mul_right (Q^2) (by decide : 4≤8)) pa).trans area
+  have im (n : ℕ) (h : n∈I) : L^7≤n ∧ 2*n*L^2≤V := by
+    obtain ⟨hw,small⟩ := mem_filter.mp h
+    have ha := mem_sdiff.mp hw
+    have high : L^7≤n := le_of_not_gt (fun low => ha.2 (mem_filter.mpr ⟨ha.1,low⟩))
+    exact ⟨high,(show 2*n*L^2≤n*(2*L)^2 by nlinarith only [Nat.zero_le (n*L^2)]).trans small.le⟩
+  have middle := medium_moduli_typeII l2 order axis θ a q hc ha left right I (isub.trans (bsub.trans ac)) (fun _ h => unit (bsub (isub h))) im f g hf hg
+  have alloc (n : ℕ) (hn : n∈H) : ∃ r s : ℕ,r*s=n ∧ L^48≤r ∧ 2*r*L^6≤V ∧ 8*r*s^2*L^58≤T := by
+    obtain ⟨nb,off⟩ := mem_sdiff.mp hn
+    have na := bsub nb
+    have difficult : V≤n*(2*L)^2 := le_of_not_gt (fun h => off (mem_filter.mpr ⟨nb,h⟩))
+    obtain ⟨_,_,m,mm,e,small,d,_,active,prod⟩ := mem_filter.mp na
+    have nc := (mem_Icc.mp (ac na)).2
+    have em := Nat.mul_le_mul_right ((2*L)^6) (Nat.mul_le_mul_right m (mem_Icc.mp small).2)
+    have long := difficult.trans (Nat.mul_le_mul nc (Nat.pow_le_pow_right (by omega) (by decide : 2≤6)))
+    obtain ⟨r,s,id,_,rsize,ssize,rlow⟩ := band_rosser_typeII_lengths (D₁:=D₁) (L:=2*L) upper active
+      (medium m mm).2 (by omega) lv (mem_Icc.mp small).2 (em.trans (medium m mm).1) long area shape
+    have lr' := rlow (prod.symm ▸ difficult)
+    have bnd : 8*L^58≤(2*L)^60 := by
+      rw [mul_pow]
+      exact Nat.mul_le_mul (by decide) (Nat.pow_le_pow_right lp (by decide : 58≤60))
+    refine ⟨r,s,id.trans prod,(Nat.pow_le_pow_left (by omega) 48).trans lr',?_,?_⟩
+    · apply le_trans _ rsize
+      rw [mul_pow]
+      calc
+        _ = r*(2*L^6) := by ring
+        _ ≤ _ := Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (by decide : 2≤2^6))
+    · exact (show 8*r*s^2*L^58=(r*s^2)*(8*L^58) by ring).le.trans ((Nat.mul_le_mul_left _ bnd).trans ssize)
+  have last := long_moduli_typeII l2 θ a q hc ha left right logq divs H (hsub.trans (bsub.trans ac)) (fun _ h => unit (bsub (hsub h))) alloc f g hf hg
+  have split₁ := sum_sdiff_eq_sub (f:=F) sub
+  have split₂ := sum_sdiff_eq_sub (f:=F) isub
+  change (∑ n∈B,F n)=_ at split₁
+  change (∑ n∈H,F n)=_ at split₂
+  change (∑ n∈I,F n)≤J*_ at middle
+  change (∑ n∈H,F n)≤J^2*_ at last
+  change (∑ n∈A,F n)≤_
+  linarith only [short,middle,last,split₁,split₂]
+
+private theorem rect_transpose (T V : ℕ) (K : ℕ → ℕ → ℂ) (f g : ℕ → ℂ) :
+    rectSum T V K f g=rectSum V T (fun v t => K t v) g f := by
+  dsimp only [rectSum]
+  rw [sum_comm]
+  apply sum_congr rfl; intro n _
+  apply sum_congr rfl; intro t _; ring
+
+open OAI.Problem337 in
+/-- Congruence sums with both the product window and the ordering cut on
+prime factors. Either side of the rectangle can be the shorter one. -/
+def modulusWindow (T V c : ℕ) (A : Finset ℕ) (w f g : ℕ → ℂ) (θ : ℝ)
+    (lo hi low high : ℕ → ℕ) : ℂ :=
+  rectSum T V (fun t n => if lo n<t ∧ t≤hi n then if low t<n ∧ n≤high t then
+    HyperbolaCorrelation.phase (θ*t*n)*(∑ d∈A,if Nat.ModEq d (t*n) c then w d else 0) else 0 else 0) f g
+
+open OAI.Problem337 in
+private theorem lift_modulus_window (T V c : ℕ) (A : Finset ℕ) (w f g : ℕ → ℂ) (θ : ℝ)
+    (lo hi low high : ℕ → ℕ) {H W : ℝ} (h0 : 0≤H) (wp : 0<W) (wc : ∀ d∈A,‖w d‖≤1)
+    (fc : ∀ t∈Ioc (T/2) T,‖f t‖≤W) (gc : ∀ v∈Ioc (V/2) V,‖g v‖≤W)
+    (absolute : ∀ a b : ℕ → ℂ,(∀ t∈Ioc (T/2) T,‖a t‖≤1) → (∀ v∈Ioc (V/2) V,‖b v‖≤1) →
+      (∑ d∈A,‖dyadicBilinear T V d c a b θ‖)≤H) :
+    ‖modulusWindow T V c A w f g θ lo hi low high‖≤(2+Real.log (T+1:ℕ))*((2+Real.log (V+1:ℕ))*(W^2*H)) := by
+  let K (t n : ℕ) := HyperbolaCorrelation.phase (θ*t*n)*(∑ d∈A,if Nat.ModEq d (t*n) c then w d else 0)
+  have log (k : ℕ) : 0≤2+Real.log (k+1:ℕ) := by linarith only [Real.log_nonneg (by exact_mod_cast (show 1≤k+1 by omega) : (1:ℝ)≤(k+1:ℕ))]
+  have full (a b : ℕ → ℂ) (aa : ∀ t∈Ioc (T/2) T,‖a t‖≤W) (bb : ∀ v∈Ioc (V/2) V,‖b v‖≤W) :
+      ‖rectSum T V K a b‖≤W^2*H := by
+    have bound := SwitchedArcs.signed_rect_norm T V c A (fun _ => {1}) (fun d _ => w d) (fun d hd _ _ => wc d hd) a b θ W wp
+    simp only [sum_singleton,mul_one] at bound
+    have normalize {z : ℂ} (hz : ‖z‖≤W) : ‖z/(W:ℂ)‖≤1 := by
+      rw [norm_div,Complex.norm_real,Real.norm_eq_abs,abs_of_pos wp]; exact (div_le_one wp).mpr hz
+    exact bound.trans (mul_le_mul_of_nonneg_left (absolute _ _ (fun t ht => normalize (aa t ht)) (fun n hn => normalize (bb n hn))) (sq_nonneg _))
+  change ‖rectSum T V (fun t n => if lo n<t ∧ t≤hi n then if low t<n ∧ n≤high t then K t n else 0 else 0) f g‖≤_
+  apply SwitchedArcs.gated_rect T V _ f g lo hi _ (mul_nonneg (log V) (mul_nonneg (sq_nonneg _) h0))
+  intro a b af bg
+  rw [rect_transpose]
+  apply SwitchedArcs.gated_rect V T _ b a low high _ (mul_nonneg (sq_nonneg _) h0)
+  intro b' a' bu av
+  rw [rect_transpose]
+  exact full a' b' (fun t ht => (av t).trans ((af t).trans (fc t ht))) (fun n hn => (bu n).trans ((bg n).trans (gc n hn)))
+
+/-- The logarithmic costs of both ordering cuts and all divisor shells
+are absorbed together, uniformly in the two coefficient sequences. -/
+theorem rosser_window_saving {T V c P W D D₁ L U : ℕ} (M : Finset ℕ) (upper : Bool)
+    (u2 : 2≤U) (reserve : U^32≤L) (order : V≤T) (depth : L^40≤V) (lv : (2*L)^6≤V)
+    (medium : ∀ m∈M,D₁*m*(2*L)^6≤V ∧ (upper=false → W^2≤D/m))
+    (area : 8*(D₁*D)^2*(2*L)^66≤T*V) (shape : 4*(D₁*D)*(2*L)^56≤V^2)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L) (shells : Nat.clog 2 (D₁*D)+1≤U)
+    (logs : 2+Real.log (T+1:ℕ)≤U ∧ 2+Real.log (V+1:ℕ)≤U ∧ 1+Real.log (2*(T*V:ℕ))≤U)
+    (w f g : ℕ → ℂ) (lo hi low high : ℕ → ℕ)
+    (wc : ∀ d∈rosserModulusSupport P W D D₁ c M upper,‖w d‖≤1)
+    (fc : ∀ t∈Ioc (T/2) T,‖f t‖≤U) (gc : ∀ v∈Ioc (V/2) V,‖g v‖≤U) :
+    ‖modulusWindow T V c (rosserModulusSupport P W D D₁ c M upper) w f g θ lo hi low high‖*(U:ℝ)^16≤(T:ℝ)*V := by
+  let N := (T:ℝ)*V
+  let u : ℝ := U
+  let l : ℝ := L
+  let J := ((Nat.clog 2 (D₁*D)+1:ℕ):ℝ)
+  have up : 0<u := by change (0:ℝ)<U; exact_mod_cast (by omega : 0<U)
+  have umin : (2:ℝ)≤u := by dsimp only [u]; exact_mod_cast u2
+  have u1 : 1≤u := by linarith only [umin]
+  have us : U≤U^32 := by simpa only [pow_one] using Nat.pow_le_pow_right (n:=U) (by omega) (by decide : 1≤32)
+  have l2 : 2≤L := u2.trans (us.trans reserve)
+  have l1 : 1≤l := by change (1:ℝ)≤L; exact_mod_cast (by omega : 1≤L)
+  have lp := zero_lt_one.trans_le l1
+  have jcap : J≤u := by dsimp only [J,u]; exact_mod_cast shells
+  have j0 : 0≤J := by dsimp only [J]; positivity
+  have n0 : 0≤N := by dsimp only [N]; positivity
+  have charge : 196*u^22≤l := calc
+    _ ≤ u^10*u^22 := mul_le_mul_of_nonneg_right ((by norm_num : (196:ℝ)≤2^10).trans (pow_le_pow_left₀ (by norm_num) umin 10)) (pow_nonneg up.le _)
+    _ = u^32 := by ring
+    _ ≤ _ := by dsimp only [u,l]; exact_mod_cast reserve
+  let H := 196*N*u^2/l
+  have estimate (x y : ℕ → ℂ) (xb : ∀ t∈Ioc (T/2) T,‖x t‖≤1) (yb : ∀ v∈Ioc (V/2) V,‖y v‖≤1) :
+      (∑ d∈rosserModulusSupport P W D D₁ c M upper,‖dyadicBilinear T V d c x y θ‖)≤H := by
+    apply (all_rosser_moduli_typeII M upper l2 order depth lv medium area shape θ a q hc ha left right logq divs x y xb yb).trans
+    let v := 1+Real.log (2*(T*V:ℕ))
+    have vcap : v≤u := logs.2.2
+    have tp := (pow_pos (by omega : 0<L) 40).trans_le depth
+    have sz : 1≤T*V := Nat.mul_pos (tp.trans_le order) tp
+    have vpos : 0≤v := by dsimp only [v]; linarith only [Real.log_nonneg (by exact_mod_cast (show 1≤2*(T*V) by omega) : (1:ℝ)≤2*(T*V:ℕ))]
+    have a := div_le_div_of_nonneg_left (show 0≤20*N by positivity) lp (by simpa only [pow_one] using pow_le_pow_right₀ l1 (by decide : 1≤4))
+    have b := div_le_div_of_nonneg_left (show 0≤32*N by positivity) lp (by simpa only [pow_one] using pow_le_pow_right₀ l1 (by decide : 1≤2))
+    have sj : J*v≤u^2 := (mul_le_mul jcap vcap vpos up.le).trans_eq (sq u).symm
+    have sj' := pow_le_pow_left₀ j0 jcap 2
+    have u2' : 1≤u^2 := one_le_pow₀ u1
+    change 20*N/l^4+J*(144*(T:ℝ)*V*v/l)+J^2*(32*N/l^2)≤H
+    calc
+      _ ≤ 20*N/l+ (144*N*(J*v))/l +J^2*(32*N/l) := by
+        rw [show 144*(T:ℝ)*V=144*N by dsimp only [N]; ring,show J*(144*N*v/l)=144*N*(J*v)/l by ring]
+        exact add_le_add (add_le_add a le_rfl) (mul_le_mul_of_nonneg_left b (sq_nonneg _))
+      _ ≤ 20*N*u^2/l+144*N*u^2/l+u^2*(32*N/l) := add_le_add (add_le_add
+        (div_le_div_of_nonneg_right (le_mul_of_one_le_right (by positivity) u2') lp.le)
+        (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left sj (by positivity)) lp.le))
+        (mul_le_mul_of_nonneg_right sj' (by positivity))
+      _ = _ := by dsimp only [H]; ring
+  have h0 : 0≤H := by dsimp only [H]; positivity
+  have log0 : 0≤2+Real.log (V+1:ℕ) := by linarith only [Real.log_nonneg (by exact_mod_cast (show 1≤V+1 by omega) : (1:ℝ)≤(V+1:ℕ))]
+  have z := lift_modulus_window T V c _ w f g θ lo hi low high h0 up wc fc gc estimate
+  have upw := mul_nonneg (sq_nonneg u) h0
+  have cut := z.trans (mul_le_mul logs.1 (mul_le_mul_of_nonneg_right logs.2.1 upw) (mul_nonneg log0 upw) up.le)
+  apply (mul_le_mul_of_nonneg_right cut (pow_nonneg up.le 16)).trans
+  change u*(u*(u^2*(196*N*u^2/l)))*u^16≤N
+  rw [show u*(u*(u^2*(196*N*u^2/l)))*u^16=N*(196*u^22)/l by ring]
+  exact (div_le_iff₀ lp).mpr (mul_le_mul_of_nonneg_left charge n0)
+
+private theorem typeII_power_heights {τ : ℝ} (tp : 0<τ) : ∀ᶠ X : ℕ in atTop,
+    let U := ⌊(X:ℝ)^τ⌋₊
+    ∀ k : ℕ,k≤X^3 → Nat.clog 2 k+1≤U ∧ 2+Real.log (k+1:ℕ)≤U ∧ k.divisors.card≤U := by
+  obtain ⟨C,cp,divs⟩ := QuarticEqualGapDivisors.card_divisors_le_rpow (by positivity : 0<τ/6)
+  let grow := (tendsto_rpow_atTop (show 0<τ/2 by positivity)).comp (tendsto_natCast_atTop_atTop (R:=ℝ))
+  filter_upwards [CommonModel.logs_below_power 1 (by norm_num : (0:ℝ)<20) tp,grow.eventually_ge_atTop C,
+    (Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 1,eventually_ge_atTop (2:ℕ)] with X logs big log1 x2
+  intro U k cap
+  change 1≤Real.log (X:ℝ) at log1
+  change C≤(X:ℝ)^(τ/2) at big
+  rw [pow_one] at logs
+  have x0 : (0:ℝ)<X := by exact_mod_cast (by omega : 0<X)
+  have x1 : 1≤X := by omega
+  have x4 : X^3+1≤X^4 := by
+    rw [show X^4=X^3*X by ring]
+    have sm := Nat.mul_le_mul_left (X^3) x2
+    have pos := Nat.pow_pos (by omega : 0<X) (n:=3); omega
+  have ctop : Nat.clog 2 k≤Nat.log 2 (X^4)+1 := Nat.clog_le_of_le_pow ((cap.trans (by omega : X^3≤X^4)).trans (Nat.lt_pow_succ_log_self (by decide : 1<2) (X^4)).le)
+  have count := Real.natLog_le_logb (X^4) 2
+  rw [Real.logb,Nat.cast_pow,Real.log_pow] at count
+  have l2 := Real.log_pos (by norm_num : (1:ℝ)<2)
+  have lc := (le_div_iff₀ l2).mp count
+  have half : (1/2:ℝ)≤Real.log 2 := by linarith only [Real.log_two_gt_d9]
+  have lc' := mul_le_mul_of_nonneg_left half (Nat.cast_nonneg (α:=ℝ) (Nat.log 2 (X^4)))
+  have bound : ((Nat.clog 2 k+1:ℕ):ℝ)≤(X:ℝ)^τ := by
+    have ctop' : (Nat.clog 2 k:ℝ)≤(Nat.log 2 (X^4):ℝ)+1 := by exact_mod_cast ctop
+    push_cast; norm_num at lc; linarith only [lc,lc',ctop',logs,log1]
+  have rise := Real.log_le_log (by positivity : (0:ℝ)<(k+1:ℕ)) (by exact_mod_cast (show k+1≤X^4 by omega) : ((k+1:ℕ):ℝ)≤(X:ℝ)^4)
+  rw [Real.log_pow] at rise
+  have floor := Nat.lt_floor_add_one ((X:ℝ)^τ)
+  refine ⟨Nat.le_floor bound,by dsimp only [U]; push_cast at rise ⊢; linarith only [rise,floor,logs,log1],?_⟩
+  by_cases nz : k=0
+  · simp [nz]
+  have fac := divs k nz
+  have size := Real.rpow_le_rpow (Nat.cast_nonneg k) (by exact_mod_cast cap : (k:ℝ)≤(X:ℝ)^3) (show 0≤τ/6 by positivity)
+  rw [←Real.rpow_natCast_mul x0.le,show ((3:ℕ):ℝ)*(τ/6)=τ/2 by ring] at size
+  apply Nat.le_floor
+  exact fac.trans ((mul_le_mul big size (Real.rpow_nonneg (Nat.cast_nonneg k) _) (Real.rpow_nonneg x0.le _)).trans_eq
+    (by rw [←Real.rpow_add x0,show τ/2+τ/2=τ by ring]))
+
+/-- Power saving on all minor denominators and all Rosser moduli in a
+Type II rectangle in the prime or ordered triple decomposition. -/
+theorem rosser_typeII_minor_power {η μ : ℝ} (ep : 0<η) (es : η<1/10) (mp : 0<μ) :
+    ∃ τ : ℝ,0<τ ∧ ∀ᶠ X : ℕ in atTop,
+    let U := ⌊(X:ℝ)^τ⌋₊
+    let D := ⌊(X:ℝ)^(1/2-η/20)⌋₊
+    ∀ T V c P W D₁ : ℕ,V≤T → (X:ℝ)^(13/40:ℝ)≤V → X≤4*(T*V) → T*V≤4*X →
+    (D₁:ℝ)≤(X:ℝ)^(η/100) → ∀ (M : Finset ℕ) (upper : Bool),
+    (∀ m∈M,(m:ℝ)≤(X:ℝ)^(8/25:ℝ) ∧ (upper=false → W^2≤D/m)) →
+    ∀ (θ : ℝ) (a : ℤ) (q : ℕ),IsCoprime a (q:ℤ) → |θ-(a:ℝ)/q|≤1/(q:ℝ)^2 →
+    (X:ℝ)^μ≤q → (q:ℝ)≤(X:ℝ)^(1-μ) →
+    ∀ (w f g : ℕ → ℂ) (lo hi low high : ℕ → ℕ),
+    (∀ d∈rosserModulusSupport P W D D₁ c M upper,‖w d‖≤1) →
+    (∀ t∈Ioc (T/2) T,‖f t‖≤U) → (∀ v∈Ioc (V/2) V,‖g v‖≤U) →
+    ‖modulusWindow T V c (rosserModulusSupport P W D D₁ c M upper) w f g θ lo hi low high‖≤(X:ℝ)^(1-τ) := by
+  let τ := min η μ/1000000
+  have tp : 0<τ := div_pos (lt_min ep mp) (by norm_num)
+  have he : 1000000*τ≤η := by dsimp only [τ]; linarith only [min_le_left η μ]
+  have hm : 1000000*τ≤μ := by dsimp only [τ]; linarith only [min_le_right η μ]
+  refine ⟨τ,tp,?_⟩
+  filter_upwards [typeII_power_heights tp,((tendsto_rpow_atTop tp).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2,
+    eventually_ge_atTop (16:ℕ)] with X heights grow xl
+  intro U D T V c P W D₁ order short nmin nmax d1 M upper rows θ a q hc ha qmin qmax w f g lo hi low high wc fc gc
+  let x : ℝ := X
+  let L := U^32
+  let Q := D₁*D
+  have x1 : 1≤x := by change (1:ℝ)≤X; exact_mod_cast (by omega : 1≤X)
+  have x0 := zero_lt_one.trans_le x1
+  change 2≤x^τ at grow
+  have u2 : 2≤U := Nat.le_floor grow
+  let within (n : ℕ) (e : ℝ) := (n:ℝ)≤x^e
+  have mul {a b : ℕ} {i j : ℝ} (s : within a i) (t : within b j) : within (a*b) (i+j) := by
+    change ((a*b:ℕ):ℝ)≤_
+    rw [Nat.cast_mul,Real.rpow_add x0]
+    exact mul_le_mul s t (Nat.cast_nonneg _) (Real.rpow_nonneg x0.le _)
+  have power {a : ℕ} {i : ℝ} (s : within a i) (k : ℕ) : within (a^k) (i*k) := by
+    change ((a^k:ℕ):ℝ)≤_
+    rw [Nat.cast_pow,Real.rpow_mul_natCast x0.le]
+    exact pow_le_pow_left₀ (Nat.cast_nonneg _) s _
+  have mono {a : ℕ} {i j : ℝ} (s : within a i) (rel : i≤j) : within a j :=
+    s.trans (Real.rpow_le_rpow_of_exponent_le x1 rel)
+  have u : within U τ := Nat.floor_le (Real.rpow_nonneg x0.le _)
+  have two : within 2 τ := by exact_mod_cast grow
+  have four : within 4 (2*τ) := by simpa only [show (2:ℕ)^2=4 by decide,Nat.cast_ofNat,mul_comm τ] using power two 2
+  have qpow : within Q (1/2-η/25) := mono (mul (show within D₁ (η/100) from d1)
+    (show within D (1/2-η/20) from Nat.floor_le (Real.rpow_nonneg x0.le _))) (by linarith)
+  have ell : within L (32*τ) := by simpa only [Nat.cast_ofNat,mul_comm τ] using power u 32
+  have twice : within (2*L) (33*τ) := mono (mul two ell) (by linarith)
+  have fitV {a : ℕ} {i : ℝ} (s : within a i) (r : i≤13/40) : a≤V := by exact_mod_cast ((mono s r).trans short)
+  have fitN {a : ℕ} {i : ℝ} (s : within (4*a) i) (r : i≤1) : a≤T*V := by
+    have cap : (4*a:ℕ)≤X := by
+      have b := mono s r
+      change ((4*a:ℕ):ℝ)≤x^(1:ℝ) at b
+      rw [Real.rpow_one] at b; dsimp only [x] at b
+      exact_mod_cast b
+    exact Nat.le_of_mul_le_mul_left (cap.trans nmin) (by decide : 0<4)
+  have deep := fitV (power ell 40) (by push_cast; linarith only [he,es,tp])
+  have pre := fitV (power twice 6) (by push_cast; linarith only [he,es,tp])
+  have medium (m : ℕ) (mm : m∈M) : D₁*m*(2*L)^6≤V ∧ (upper=false → W^2≤D/m) :=
+    ⟨fitV (mul (mul (show within D₁ (η/100) from d1) (show within m (8/25) from (rows m mm).1)) (power twice 6))
+      (by push_cast; linarith only [he,es,tp]),(rows m mm).2⟩
+  have area : 8*Q^2*(2*L)^66≤T*V := by
+    apply fitN
+    · rw [show 4*(8*Q^2*(2*L)^66)=(2^5*Q^2)*(2*L)^66 by ring]
+      exact mul (mul (power two 5) (power qpow 2)) (power twice 66)
+    · push_cast; linarith only [he,tp]
+  have shape : 4*Q*(2*L)^56≤V^2 := by
+    have total := mono (mul (mul four qpow) (power twice 56)) (show 2*τ+(1/2-η/25)+(33*τ)*(56:ℕ)≤(13/40)*2 by push_cast; linarith only [he,es,tp])
+    have low := pow_le_pow_left₀ (Real.rpow_nonneg x0.le _) short 2
+    rw [←Real.rpow_mul_natCast x0.le] at low
+    exact_mod_cast total.trans low
+  have left : L^48≤q := by exact_mod_cast (mono (power ell 48) (show (32*τ)*(48:ℕ)≤μ by push_cast; linarith only [hm,tp])).trans qmin
+  have right : q*L^58≤V*T := by
+    rw [Nat.mul_comm V T]
+    apply fitN (mul four (mul (show within q (1-μ) from qmax) (power ell 58)))
+    push_cast; linarith only [hm,tp]
+  have qq : q≤X := by
+    have b := (mono (show within q (1-μ) from qmax) (by linarith only [mp] : 1-μ≤1))
+    change (q:ℝ)≤x^(1:ℝ) at b
+    rw [Real.rpow_one] at b; dsimp only [x] at b; exact_mod_cast b
+  have qQ : Q≤X := by
+    have b := mono qpow (by linarith only [ep] : 1/2-η/25≤1)
+    change (Q:ℝ)≤x^(1:ℝ) at b
+    rw [Real.rpow_one] at b; dsimp only [x] at b; exact_mod_cast b
+  have safe : 12*X≤X^3 := by
+    have b : 12≤X^2 := (by decide : 12≤16^2).trans (Nat.pow_le_pow_left xl 2)
+    exact (Nat.mul_le_mul_right X b).trans_eq (by ring)
+  have xp3 : X≤X^3 := by omega
+  have tvpos : 0<T*V := Nat.pos_of_ne_zero (fun z => by rw [z,Nat.mul_zero] at nmin; omega)
+  have vp := Nat.pos_of_mul_pos_left tvpos
+  have tp' := Nat.pos_of_mul_pos_right tvpos
+  have tcap := (Nat.le_mul_of_pos_right T vp).trans nmax
+  have vcap := (Nat.le_mul_of_pos_left V tp').trans nmax
+  have ul : U≤L := by simpa only [pow_one] using Nat.pow_le_pow_right (n:=U) (by omega) (by decide : 1≤32)
+  have logbound {n : ℕ} (n0 : 0<n) (ncap : n≤X^3) : 1+Real.log (n:ℝ)≤U := by
+    have hh := (heights n ncap).2.1
+    have le := Real.log_le_log (Nat.cast_pos.mpr n0) (by exact_mod_cast Nat.le_succ n : (n:ℝ)≤(n+1:ℕ))
+    linarith only [le,hh]
+  have qp : 0<q := (Nat.cast_pos (α:=ℝ)).mp ((Real.rpow_pos_of_pos x0 μ).trans_le qmin)
+  have qlog : 1+Real.log (2*(q:ℝ))≤L := by
+    have val := logbound (by omega : 0<2*q) (by omega : 2*q≤X^3)
+    push_cast at val; exact val.trans (by exact_mod_cast ul)
+  have divisors n (h : n∈Icc 1 (3*(V*T))) : n.divisors.card≤L := by
+    have hi := (mem_Icc.mp h).2
+    rw [Nat.mul_comm V T] at hi
+    exact (heights n (by omega)).2.2.trans ul
+  have jlog := (heights Q (qQ.trans xp3)).1
+  have lgT := (heights T (by omega)).2.1
+  have lgV := (heights V (by omega)).2.1
+  have lg := logbound (by omega : 0<2*(T*V)) (by omega : 2*(T*V)≤X^3)
+  push_cast only [Nat.cast_mul,Nat.cast_ofNat] at lg
+  have saved := rosser_window_saving M upper u2 (le_rfl : U^32≤L) order deep pre medium area shape θ a q hc ha left right qlog divisors jlog
+    ⟨lgT,lgV,by simpa only [Nat.cast_mul] using lg⟩ w f g lo hi low high wc fc gc
+  let Z := ‖modulusWindow T V c (rosserModulusSupport P W D D₁ c M upper) w f g θ lo hi low high‖
+  change Z*(U:ℝ)^16≤(T:ℝ)*V at saved
+  have u2' : (2:ℝ)≤U := by exact_mod_cast u2
+  have top := Nat.lt_floor_add_one (x^τ)
+  change x^τ<(U:ℝ)+1 at top
+  have big : 4*x^τ≤(U:ℝ)^16 := calc
+    _ ≤ 8*(U:ℝ) := by linarith only [top,u2']
+    _ ≤ (U:ℝ)^15*U := mul_le_mul_of_nonneg_right ((by norm_num : (8:ℝ)≤2^15).trans (pow_le_pow_left₀ (by norm_num) u2' 15)) (Nat.cast_nonneg _)
+    _ = _ := by ring
+  have main := mul_le_mul_of_nonneg_left big (norm_nonneg _ : 0≤Z)
+  have max' : (T:ℝ)*V≤4*x := by dsimp only [x]; exact_mod_cast nmax
+  change Z≤x^(1-τ)
+  rw [Real.rpow_sub x0,Real.rpow_one]
+  apply (le_div_iff₀ (Real.rpow_pos_of_pos x0 _)).mpr
+  linarith only [main,saved,max']
 
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.ArcSmoothing
