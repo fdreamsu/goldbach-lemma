@@ -9489,84 +9489,6 @@ private theorem minorBudget_at_dyadic {X : ℕ} (hX : 2≤X) (hl : 1≤Real.log 
       gcongr
     _ = _ := by dsimp only [l,n]; ring
 
-private theorem presieved_minor_power (γ : ℝ) (hγ : 0<γ) (k : ℕ) :
-    ∀ᶠ X : ℕ in atTop, ∀ (D Y z y P : ℕ) (θ A B : ℝ) (w₁ w₂ : ℕ → ℝ),
-      let L := X/2
-      let l := Real.log (X+2:ℕ)
-      let W := l^k
-      (X:ℝ)^γ≤Y → (D:ℝ)≤(X:ℝ)^(γ/16) → Y≤L → Y≤P+1 → Y≤z+1 → z≤y → 2≤P → P≤L →
-      Real.sqrt Y≤(X:ℝ)^(1/5:ℝ) → |A|≤W → |B|≤W →
-      (∀ d ∈ Icc 1 D, |w₁ d|≤W ∧ |w₂ d|≤W) →
-      outsideRationals L (D*Y) θ →
-      ‖phaseWindow L X θ (presieveResidual D z y P A B w₁ w₂)‖≤(X:ℝ)^(1-3*γ/8) := by
-  obtain ⟨C,hC,hc⟩ := cramer_normalization_bound
-  let K : ℝ := (4+6*C)*(2*100000*5^4)
-  let j := 2*k+6
-  have hcst : 0<K*2^j := by dsimp only [K]; positivity
-  have hLtop : Tendsto (fun X : ℕ => X/2) atTop atTop :=
-    tendsto_atTop.mpr (fun n => (eventually_ge_atTop (2*n)).mono fun X hX => by omega)
-  have hcast := (tendsto_natCast_atTop_atTop (R:=ℝ)).comp hLtop
-  filter_upwards [eventually_ge_atTop (4:ℕ),
-    (Real.tendsto_log_atTop.comp hcast).eventually_ge_atTop 1,
-    ((tendsto_rpow_atTop (by norm_num : (0:ℝ)<2/5)).comp hcast).eventually_ge_atTop 2,
-    CommonModel.logs_below_power j hcst (by positivity : 0<γ/16)] with X hX hlog hp hpoly
-  let L := X/2
-  let l := Real.log (X+2:ℕ)
-  let W := l^k
-  have hLl : (L:ℝ)≤(X+2:ℕ) := by exact_mod_cast (show L≤X+2 by dsimp [L]; omega)
-  have hL : 2≤L := by dsimp [L]; omega
-  have hLX : L<X := by dsimp [L]; omega
-  have hl : 1≤l := hlog.trans (Real.log_le_log (Nat.cast_pos.mpr (by omega : 0<L)) hLl)
-  have hW : 1≤W := one_le_pow₀ hl
-  have hl₂ := one_le_pow₀ hl (n:=2)
-  have hX₀ : (0:ℝ)<X := Nat.cast_pos.mpr (by omega)
-  have hX₁ : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
-  have hln : l≤2*Real.log X :=
-    (Real.log_le_log (by exact_mod_cast (show 0<X+2 by omega) : (0:ℝ)<(X+2:ℕ))
-      (by exact_mod_cast (show X+2≤X^2 by nlinarith [Nat.mul_le_mul_right X hX]) : ((X+2:ℕ):ℝ)≤(X:ℝ)^2)).trans_eq
-      (by rw [Real.log_pow]; norm_num)
-  have hp' : K*l^j≤(X:ℝ)^(γ/16) := calc
-    K*l^j ≤ K*(2*Real.log X)^j := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (zero_le_one.trans hl) hln j)
-      (by dsimp [K]; positivity)
-    _ ≤ _ := by rw [mul_pow,←mul_assoc]; exact hpoly
-  dsimp only
-  intro D Y z y P θ A B w₁ w₂ hY hD hYL hP hz hzy hP₂ hPL hscale hA hB hw hout
-  have hY₁ : 1≤Y := by
-    exact_mod_cast (Real.one_le_rpow hX₁ hγ.le).trans hY
-  have hw₁ (w : ℕ → ℝ) (h : ∀ d ∈ Icc 1 D, |w d|≤W) : (∑ d ∈ Icc 1 D, |w d|) ≤ (D:ℝ)*W := calc
-    _ ≤ ∑ _d ∈ Icc 1 D, W := sum_le_sum h
-    _ = _ := by simp [Nat.card_Icc]
-  let v := |(RoughModel.primeSurvival P)⁻¹|
-  have hv : v≤C*l^2 := hc P (X+2) hP₂ (by omega)
-  have hWl : 1≤W*l^2 := one_le_mul_of_one_le_of_one_le hW hl₂
-  have hf₁ : 1+3*|A| *v≤(1+3*C)*(W*l^2) := by
-    nlinarith only [mul_le_mul hA hv (abs_nonneg _) (zero_le_one.trans hW),hWl]
-  have hf₂ : 3+3*|B| *v≤(3+3*C)*(W*l^2) := by
-    nlinarith only [mul_le_mul hB hv (abs_nonneg _) (zero_le_one.trans hW),hWl]
-  have hmass : (∑ d ∈ Icc 1 D, |w₁ d|)*(1+3*|A| *v)+(∑ d ∈ Icc 1 D, |w₂ d|)*(3+3*|B| *v)
-      ≤ (4+6*C)*D*W^2*l^2 := by
-    have h₁ := mul_le_mul (hw₁ _ (fun d hd => (hw d hd).1)) hf₁ (by dsimp [v]; positivity) (by positivity)
-    have h₂ := mul_le_mul (hw₁ _ (fun d hd => (hw d hd).2)) hf₂ (by dsimp [v]; positivity) (by positivity)
-    linarith only [add_le_add h₁ h₂]
-  have hden : (X:ℝ)^(γ/2)≤Real.sqrt Y := by
-    rw [Real.sqrt_eq_rpow,show γ/2=γ*(1/2) by ring,Real.rpow_mul hX₀.le]
-    exact Real.rpow_le_rpow (by positivity) hY (by norm_num)
-  have hn := presieved_minor_residual L X D Y z y P θ A B w₁ w₂ hY₁ hYL hP hz hzy hL hPL hLX hp hlog hscale hout
-  apply hn.trans
-  calc
-    _ ≤ ((4+6*C)*D*W^2*l^2)*((2*100000*5^4)*l^4*((X:ℝ)/Real.sqrt Y)) := by
-      apply mul_le_mul hmass (minorBudget_at_dyadic (by omega) hl Y) _ (by positivity)
-      dsimp only [minorBudget]; positivity
-    _ = (D:ℝ)*(K*l^j)*((X:ℝ)/Real.sqrt Y) := by dsimp only [K,W,j]; rw [show (2:ℕ)*k=k*2 by omega,pow_add,pow_mul]; ring
-    _ ≤ (X:ℝ)^(γ/16)*(X:ℝ)^(γ/16)*((X:ℝ)/((X:ℝ)^(γ/2))) := by
-      apply mul_le_mul (mul_le_mul hD hp' (by dsimp [K]; positivity) (by positivity))
-        (div_le_div_of_nonneg_left hX₀.le (by positivity) hden) (by positivity) (by positivity)
-    _ = _ := by
-      rw [←Real.rpow_add hX₀,←mul_div_assoc,←Real.rpow_add_one hX₀.ne',←Real.rpow_sub hX₀]
-      congr 1
-      ring
-
-
 end SwitchedArcs
 
 namespace ModelDescent
@@ -34119,69 +34041,6 @@ theorem switched_test_replacement {α ρ : ℝ} (a0 : 0<α) (a1 : α≤1) (r0 : 
 
 open ChenSieve RoughModel MeasureTheory
 
-/-- The two switched bands with their actual coefficients and their
-multiplicity, tested at the shifts used by Chen's sieve. The raw arithmetic
-error consumes at most one quarter of the certified block margin. -/
-theorem chen_column_budget :
-    ∀ᶠ V : ℕ in atTop, let γ := 1/(V:ℝ)^4
-      0<γ ∧ ∀ᶠ X : ℕ in atTop,
-      let P := cut X V
-      let P₁ := cut X (V^6)
-      let z := cut X 10
-      let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-      let c₁ := tripleUpperScale X z y y
-      let c₂ := tripleUpperScale X y (3*X) y
-      let margin := normalizedLowerAtFive -
-        (∫ t in (1/10:ℝ)..(8/25:ℝ), normalizedUpperFactor (5-10*t)/(2*t)) -
-        (3/10)*normalizedUpperFactor 3*(c₁+2*c₂)
-      1/2500≤ margin ∧ ∀ D : ℕ, P₁^500≤D → (D:ℝ)^100≤(X:ℝ)^γ → ∀ (i l j k : Bool) (w v h : ℕ → ℝ),
-        let u := fun n => progressionWeight (Icc 1 D) w (n+2)
-        let b := fun n => progressionWeight (Icc 1 D) v n
-        (∀ d∈Icc 1 D, |w d|≤|(primeSurvival P₁)⁻¹|) → (∀ d∈Icc 1 D, |v d|≤|(primeSurvival P₁)⁻¹|) →
-        (∀ n∈Ioc (X/2) X, |u n|≤|betaWeight P₁ D i (n+2)|) →
-        (∀ n∈Ioc (X/2) X, |b n|≤|betaWeight P₁ D l n|) →
-        Majorized h (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) →
-        ∃ E : Finset ℕ, (E.card:ℝ)≤18*(X:ℝ)^(1-γ/4) ∧
-        ∀ m : ℕ, 5*X≤4*m → 4*m≤7*X → Nat.mod m 6=4 → Compatible m → m∉E →
-          let prime := convolution (inWindow (X/2) X (fun n => u n*rawColumn X P z y y true 1 n)) h m
-          let triple lo hi (c : ℝ) := convolution (inWindow (X/2) X (fun n => b n*rawColumn X P lo hi y false c (n+2))) h m
-          let M := convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m
-          |prime|+|triple z y c₁|+2*|triple y (3*X) c₂|≤M/10000 := by
-  have all := switched_test_replacement (α:=1/10) (ρ:=1/40000) (by norm_num) (by norm_num) (by norm_num)
-  filter_upwards [all] with V t
-  intro γ
-  obtain ⟨gp,estimate⟩ := t
-  refine ⟨gp,?_⟩
-  filter_upwards [estimate,switched_block_coefficient,eventually_ge_atTop (128^4:ℕ)] with X est main xbig
-  intro P P₁ z y c₁ c₂ margin
-  obtain ⟨_,raw⟩ := est
-  change c₁+2*c₂≤139/200 at main
-  refine ⟨strict_switch_margin main,?_⟩
-  intro D lev level i l j k w v h u b wu wv bu bv test
-  have xc : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
-  have zle : z≤y := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le xc (by norm_num : (1:ℝ)/10≤8/25))
-  have c1pos : 0≤c₁ := (smooth_triple_scale X X 0 z y y xbig le_rfl (by omega) (by omega)).1
-  have c2pos : 0≤c₂ := (smooth_triple_scale X X 0 y (3*X) y xbig le_rfl (by omega) (by omega)).1
-  have h1 : |c₁|≤1 := by rw [abs_of_nonneg c1pos]; linarith only [main,c2pos]
-  have h2 : |c₂|≤1 := by rw [abs_of_nonneg c2pos]; linarith only [main,c1pos]
-  obtain ⟨Ep,cp,p⟩ := raw z y y D le_rfl h1 lev level false i j k w h wu bu test
-  obtain ⟨Ef,cf,f⟩ := raw z y y D le_rfl h1 lev level true l j k v h wv (by simpa only [ite_true,Nat.add_zero,b] using bv) test
-  obtain ⟨Es,cs,s⟩ := raw y (3*X) y D zle h2 lev level true l j k v h wv (by simpa only [ite_true,Nat.add_zero,b] using bv) test
-  refine ⟨Ep∪Ef∪Es,?_,?_⟩
-  · have l := (by exact_mod_cast card_union_le Ep Ef : ((Ep∪Ef).card:ℝ)≤(Ep.card:ℝ)+Ef.card)
-    have r := (by exact_mod_cast card_union_le (Ep∪Ef) Es : ((Ep∪Ef∪Es).card:ℝ)≤((Ep∪Ef).card:ℝ)+Es.card)
-    linarith only [l,r,cp,cf,cs]
-  · intro m ml mu six ok out prime triple M
-    have ne := not_or.mp (fun h => out (mem_union.mpr h))
-    have ne' := not_or.mp (fun h => ne.1 (mem_union.mpr h))
-    have prime_lt := (le_add_of_nonneg_right (abs_nonneg _)).trans (p m ml mu six ok ne'.1)
-    have first := (le_add_of_nonneg_left (abs_nonneg _)).trans (f m ml mu six ok ne'.2)
-    have second := (le_add_of_nonneg_left (abs_nonneg _)).trans (s m ml mu six ok ne.2)
-    change |prime|≤1/40000*M at prime_lt
-    change |triple z y c₁|≤1/40000*M at first
-    change |triple y (3*X) c₂|≤1/40000*M at second
-    linarith only [prime_lt,first,second]
-
 private def below (H T : Finset ℕ) := H.filter (fun p => ∀ q∈T,p<q)
 
 private def chainPrefix (T S : Finset ℕ) : Prop := T⊆S ∧ ∀ p∈S, p∉T → ∀ q∈T,p<q
@@ -34650,79 +34509,6 @@ theorem beta_divisor_expansion {P D : ℕ} (p2 : 2≤P) (level : P^500≤D) (upp
         intro k hk
         by_cases div : k∣n <;> simp [w,W,hk,div]
 
-/-- The prime and the two ordered triple terms with the short beta pre-sieve
-on the complementary form. -/
-def betaChenColumn (X P₁ D z y : ℕ) (i l : Bool) : ℕ → ℝ :=
-  inWindow (X/2) X (fun n => betaWeight P₁ D i (n+2)*rawColumn X 0 z y y true 0 n -
-    betaWeight P₁ D l n*(rawColumn X 0 z y y false 0 (n+2)+2*rawColumn X 0 y (3*X) y false 0 (n+2)))
-
-/-- The common Cramér sequence in the two complementary positions with
-the exact combined coefficient for the triple column. -/
-def betaChenModel (X P P₁ D z y : ℕ) (i l : Bool) : ℕ → ℝ :=
-  inWindow (X/2) X (fun n => betaWeight P₁ D i (n+2)*cramer P n -
-    betaWeight P₁ D l n*((tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y)*cramer P (n+2)))
-
-private theorem beta_chen_residual (X P P₁ D z y m : ℕ) (i l : Bool) (h : ℕ → ℝ) :
-    let prim := convolution (inWindow (X/2) X (fun n => betaWeight P₁ D i (n+2)*rawColumn X P z y y true 1 n)) h m
-    let trip lo hi (c : ℝ) := convolution (inWindow (X/2) X (fun n => betaWeight P₁ D l n*rawColumn X P lo hi y false c (n+2))) h m
-    convolution (betaChenColumn X P₁ D z y i l) h m - convolution (betaChenModel X P P₁ D z y i l) h m =
-      prim-trip z y (tripleUpperScale X z y y)-2*trip y (3*X) (tripleUpperScale X y (3*X) y) := by
-  intro prim trip
-  dsimp only [prim,trip,betaChenColumn,betaChenModel,convolution]
-  rw [←sum_sub_distrib,←sum_sub_distrib,mul_sum,←sum_sub_distrib]
-  apply sum_congr rfl
-  intro pair _
-  simp only [inWindow,rawColumn]
-  split_ifs <;> ring
-
-/-- One-sided comparison for the signed prime and triple combination
-after the complementary weight has reached the beta pre-sieve. The
-exceptional set depends on the full test, including either cubic mask. -/
-theorem beta_chen_comparison :
-    ∀ᶠ V : ℕ in atTop, let γ := 1/(V:ℝ)^4
-      0<γ ∧ ∀ᶠ X : ℕ in atTop,
-      let P := cut X V
-      let P₁ := cut X (V^6)
-      let z := cut X 10
-      let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-      let targets := (Icc X (2*X)).filter (fun m => 5*X≤4*m ∧ 4*m≤7*X ∧ Nat.mod m 6=4 ∧ Compatible m)
-      let err := fun m => convolution (restrictCubes 7 (RoughModel.modelWeight X P₁)) (restrictCubes 13 (RoughModel.modelWeight X P₁)) m/10000
-      ∀ D : ℕ, P₁^500≤D → (D:ℝ)^100≤(X:ℝ)^γ → ∀ i l j k : Bool, SieveComparison targets ⌊18*(X:ℝ)^(1-γ/4)⌋₊
-        (betaChenColumn X P₁ D z y i l) (betaChenModel X P P₁ D z y i l)
-        (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) err := by
-  filter_upwards [chen_column_budget,eventually_ge_atTop (50000:ℕ)] with V budget v50
-  intro γ
-  obtain ⟨gp,test⟩ := budget
-  refine ⟨gp,?_⟩
-  have u0 : (0:ℝ)<((V^6:ℕ):ℝ) := by exact_mod_cast Nat.pow_pos (show 0<V by omega) (n:=6)
-  have grow := ((tendsto_rpow_atTop (one_div_pos.mpr u0)).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
-  filter_upwards [test,grow] with X bound lev
-  intro P P₁ z y targets err D level rate i l j k h ht
-  obtain ⟨_,use⟩ := bound
-  have p2 : 2≤P₁ := Nat.le_floor lev
-  obtain ⟨w,wc,we⟩ := beta_divisor_expansion p2 level i
-  obtain ⟨v,vc,ve⟩ := beta_divisor_expansion p2 level l
-  obtain ⟨E,size,good⟩ := use D level rate i l j k w v h wc vc (fun n _ => (congrArg abs (we (n+2))).le)
-    (fun n _ => (congrArg abs (ve n)).le) ht
-  refine ⟨E,Nat.le_floor size,?_⟩
-  intro m hm outside
-  obtain ⟨_,ml,mu,m6,ok⟩ := mem_filter.mp hm
-  let A := convolution (inWindow (X/2) X (fun n => betaWeight P₁ D i (n+2)*rawColumn X P z y y true 1 n)) h m
-  let B lo hi (c : ℝ) := convolution (inWindow (X/2) X (fun n => betaWeight P₁ D l n*rawColumn X P lo hi y false c (n+2))) h m
-  let c₁ := tripleUpperScale X z y y
-  let c₂ := tripleUpperScale X y (3*X) y
-  have all := good m ml mu m6 ok outside
-  let p' := convolution (inWindow (X/2) X (fun n => progressionWeight (Icc 1 D) w (n+2)*rawColumn X P z y y true 1 n)) h m
-  let b' lo hi (c : ℝ) := convolution (inWindow (X/2) X (fun n => progressionWeight (Icc 1 D) v n*rawColumn X P lo hi y false c (n+2))) h m
-  change |p'|+|b' z y c₁|+2*|b' y (3*X) c₂|≤err m at all
-  have pw (n : ℕ) : progressionWeight (Icc 1 D) w n=betaWeight P₁ D i n := we n
-  have pv (n : ℕ) : progressionWeight (Icc 1 D) v n=betaWeight P₁ D l n := ve n
-  simp only [p',b',pw,pv] at all
-  change |A|+|B z y c₁|+2*|B y (3*X) c₂|≤err m at all
-  have eq := beta_chen_residual X P P₁ D z y m i l h
-  change _=A-B z y c₁-2*B y (3*X) c₂ at eq
-  linarith only [eq,all,neg_abs_le A,le_abs_self (B z y c₁),le_abs_self (B y (3*X) c₂)]
-
 open MeasureTheory RoughModel
 
 /-- On integers surviving the sieve at P, every factor in the radical
@@ -35103,80 +34889,6 @@ theorem mixed_beta_replacement {ρ : ℝ} (rho : 0<ρ) :
       exact envelope Z _ (p2.trans lower) (by have q := (mem_Ioc.mp hn).1; omega))
     (fun _ _ => le_rfl) ht
   exact use.trans (mul_le_mul_of_nonneg_right pay (Gallagher.masked_model_nonnegative X P₁ m))
-
-/-- The two translated exact sieve factors left after removing all three
-pre-sieve errors. Both cutoffs are explicit in their respective positions. -/
-def mixedChenModel (X P P₁ z y : ℕ) : ℕ → ℝ :=
-  inWindow (X/2) X (fun n => cramer P₁ (n+2)*cramer P n -
-    (tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y)*cramer P₁ n*cramer P (n+2))
-
-private theorem mixed_model_difference (X P P₁ D z y m : ℕ) (i l : Bool) (h : ℕ → ℝ) :
-    let A := convolution (inWindow (X/2) X (fun n => cramer P n*(betaWeight P₁ D i (n+2)-cramer P₁ (n+2)))) h m
-    let B := convolution (inWindow (X/2) X (fun n => cramer P (n+2)*(betaWeight P₁ D l n-cramer P₁ n))) h m
-    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
-    convolution (betaChenModel X P P₁ D z y i l) h m-convolution (mixedChenModel X P P₁ z y) h m=A-c*B := by
-  intro A B c
-  dsimp only [A,B,c,convolution,betaChenModel,mixedChenModel]
-  rw [←sum_sub_distrib,mul_sum,←sum_sub_distrib]
-  apply sum_congr rfl
-  intro x _
-  dsimp only [inWindow]
-  split_ifs <;> ring
-
-/-- Signed comparison with an exact Cramér factor on both positions.
-The beta removal uses no additional exceptional targets. -/
-theorem mixed_chen_comparison :
-    ∀ᶠ V : ℕ in atTop, let γ := 1/(V:ℝ)^4
-      0<γ ∧ ∀ᶠ X : ℕ in atTop,
-      let P := cut X V
-      let P₁ := cut X (V^6)
-      let D := P₁^(V+500)
-      let z := cut X 10
-      let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-      let targets := (Icc X (2*X)).filter (fun m => 5*X≤4*m ∧ 4*m≤7*X ∧ Nat.mod m 6=4 ∧ Compatible m)
-      let err := fun m => convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m/5000
-      ∀ i l j k : Bool, SieveComparison targets ⌊18*(X:ℝ)^(1-γ/4)⌋₊
-        (betaChenColumn X P₁ D z y i l) (mixedChenModel X P P₁ z y)
-        (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) err := by
-  filter_upwards [beta_chen_comparison,mixed_beta_replacement (ρ:=1/20000) (by norm_num),
-    eventually_ge_atTop (50000:ℕ)] with V raw mix v50
-  intro γ
-  obtain ⟨gp,core⟩ := raw
-  refine ⟨gp,?_⟩
-  filter_upwards [core,mix,Gallagher.large_cutoff_parameters V v50,switched_block_coefficient,
-    eventually_ge_atTop (128^4:ℕ)] with X base gap upper co xbig
-  intro P P₁ D z y targets err i l j k h ht
-  have xx : 1≤X := by omega
-  have levels := deeper_level v50 xx
-  have u0 : (0:ℝ)<((V^6:ℕ):ℝ) := by exact_mod_cast Nat.pow_pos (show 0<V by omega) (n:=6)
-  have p1 : 1≤P₁ := Nat.le_floor (Real.one_le_rpow (by exact_mod_cast xx) (one_div_pos.mpr u0).le)
-  have lev : P₁^500≤D := Nat.pow_le_pow_right p1 (by omega)
-  obtain ⟨E,size,good⟩ := base D lev levels.2 i l j k h ht
-  refine ⟨E,size,?_⟩
-  intro m dm out
-  obtain ⟨_,ml,mu,m6,ok⟩ := mem_filter.mp dm
-  have Xp : P≤X := upper.2.1
-  have g := gap P m levels.1 Xp ml mu m6 ok
-  let M := convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m
-  let A := convolution (inWindow (X/2) X (fun n => cramer P n*(betaWeight P₁ D i (n+2)-cramer P₁ (n+2)))) h m
-  let B := convolution (inWindow (X/2) X (fun n => cramer P (n+2)*(betaWeight P₁ D l n-cramer P₁ n))) h m
-  let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
-  have a : |A|≤1/20000*M := by simpa only [Bool.false_eq_true,ite_false,Nat.add_zero,A,M] using g false i j k h ht
-  have b : |B|≤1/20000*M := by simpa only [ite_true,Nat.add_zero,B,M] using g true l j k h ht
-  have c0 : 0≤c := by
-    dsimp only [c]
-    have e := (smooth_triple_scale X X 0 z y y xbig le_rfl (by omega) (by omega)).1
-    have f := (smooth_triple_scale X X 0 y (3*X) y xbig le_rfl (by omega) (by omega)).1
-    linarith only [e,f]
-  have c1 : c≤1 := (show c≤139/200 from co).trans (by norm_num)
-  have b' := (mul_le_mul_of_nonneg_left (le_abs_self B) c0).trans ((mul_le_of_le_one_left (abs_nonneg _) c1).trans b)
-  have eq := mixed_model_difference X P P₁ D z y m i l h
-  change _=A-c*B at eq
-  have prev := good m dm out
-  change _≤_+M/10000 at prev
-  change _≤_+M/5000
-  linarith only [prev,eq,neg_abs_le A,a,b']
-
 
 private abbrev FourStops := Finset ℕ × (Finset ℕ × (Finset ℕ × Finset ℕ))
 
@@ -36075,20 +35787,6 @@ theorem exact_middle_test {ρ : ℝ} (rp : 0<ρ) :
     mul_nonneg (show 0≤C*v^20 by positivity) (show 0≤G*z*M by dsimp only [z]; positivity),
     (show 0≤G*z*M by dsimp only [z]; positivity)]
 
-private theorem mixed_model_convolution {P₁ P : ℕ} (pz : P₁≤P) (X z y m : ℕ) (h : ℕ → ℝ) :
-    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
-    let f (i : ℕ) := inWindow (X/2) X (fun n => exactPair P₁ n*middleRough P₁ P (n+i))
-    convolution (mixedChenModel X P P₁ z y) h m=convolution (f 0) h m-c*convolution (f 2) h m := by
-  intro c f
-  dsimp only [mixedChenModel,convolution,f]
-  rw [mul_sum,←sum_sub_distrib]
-  apply sum_congr rfl
-  intro x _
-  dsimp only [inWindow,exactPair]
-  split_ifs
-  · simp only [Nat.add_zero,cramer_split pz]; ring
-  · ring
-
 private theorem single_model_convolution (P X m : ℕ) (h : ℕ → ℝ) (s : ℝ) :
     convolution (fun n => s*modelWeight X P n) h m=s*convolution (inWindow (X/2) X (exactPair P)) h m := by
   dsimp only [convolution]
@@ -36097,84 +35795,6 @@ private theorem single_model_convolution (P X m : ℕ) (h : ℕ → ℝ) (s : �
   intro x _
   rw [modelWeight_eq_cramer_pair]
   simp only [inWindow,mem_Ioc,exactPair]; ring
-
-/-- The beta-presieved arithmetic columns share the exact small-cutoff pair.
-The two middle bands can use separate exceptional sets for the same test. -/
-theorem common_chen_columns :
-    ∀ᶠ T : ℕ in atTop, let V := 16*T
-    let μ := 1/((2*V^6:ℕ):ℝ)
-    0<μ ∧ ∀ᶠ X : ℕ in atTop,
-    let P₁ := cut X (V^6)
-    let D := P₁^(V+500)
-    let z := cut X 10
-    let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
-    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
-    let targets := (Icc X (2*X)).filter (fun m => 5*X≤4*m ∧ 4*m≤7*X ∧ Nat.mod m 6=4 ∧ Compatible m)
-    let err := fun m => convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m/4000
-    ∀ i l j k : Bool, SieveComparison targets ⌊30*(X:ℝ)^(1-μ/2)⌋₊
-      (betaChenColumn X P₁ D z y i l) (fun n => (1-c)*modelWeight X P₁ n)
-      (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) err := by
-  obtain ⟨U,base⟩ := eventually_atTop.mp mixed_chen_comparison
-  filter_upwards [eventually_ge_atTop (max U 50000),exact_middle_test (ρ:=1/40000) (by norm_num)] with T big descent
-  intro V μ
-  have t50 : 50000≤T := (le_max_right ..).trans big
-  have tv : T≤V := by dsimp only [V]; omega
-  have v50 := t50.trans tv
-  let γ := 1/(V:ℝ)^4
-  have v1 : 1≤(V:ℝ) := by exact_mod_cast (show 1≤V by omega)
-  have v0 := zero_lt_one.trans_le v1
-  have v46 := pow_le_pow_right₀ v1 (by decide : 4≤6)
-  have exp : μ/2≤γ/4 := by
-    dsimp only [μ,γ]; push_cast
-    rw [div_div,div_div]
-    exact one_div_le_one_div_of_le (by positivity) (by linarith only [v46])
-  obtain ⟨mp,algo⟩ := descent
-  obtain ⟨_,run⟩ := base V (((le_max_left ..).trans big).trans tv)
-  refine ⟨mp,?_⟩
-  filter_upwards [algo,run,switched_block_coefficient,eventually_ge_atTop (128^4:ℕ)] with X middle mixed co xbig
-  intro P₁ D z y c targets err i l j k h ht
-  let P := cut X V
-  have x1 : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
-  have pz := (deeper_level v50 (by omega : 1≤X)).1
-  obtain ⟨A,sa,prev⟩ := mixed i l j k h ht
-  obtain ⟨B,sb,b⟩ := middle 0 j k h ht
-  obtain ⟨C,sc,d⟩ := middle 2 j k h ht
-  refine ⟨A∪B∪C,?_,?_⟩
-  · apply Nat.le_floor
-    have g0 : 0≤18*(X:ℝ)^(1-γ/4) := by positivity
-    change A.card≤⌊18*(X:ℝ)^(1-γ/4)⌋₊ at sa
-    have an := (Nat.le_floor_iff g0).mp sa
-    have av := an.trans (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le x1 (sub_le_sub_left exp 1)) (by norm_num : (0:ℝ)≤18))
-    have ab := (by exact_mod_cast card_union_le A B : ((A∪B).card:ℝ)≤(A.card:ℝ)+B.card)
-    have ac := (by exact_mod_cast card_union_le (A∪B) C : ((A∪B∪C).card:ℝ)≤((A∪B).card:ℝ)+C.card)
-    linarith only [ab,ac,av,sb,sc]
-  · intro m dm out
-    obtain ⟨_,ml,mh,m6,ok⟩ := mem_filter.mp dm
-    have ne := not_or.mp (fun hh => out (mem_union.mpr hh))
-    have ne' := not_or.mp (fun hh => ne.1 (mem_union.mpr hh))
-    let M := convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m
-    let f (i : ℕ) := convolution (inWindow (X/2) X (fun n => exactPair P₁ n*middleRough P₁ P (n+i))) h m
-    let t := convolution (inWindow (X/2) X (exactPair P₁)) h m
-    have prime := b m ml mh m6 ok ne'.2
-    have trip := d m ml mh m6 ok ne.2
-    change |f 0-t|≤1/40000*M at prime
-    change |f 2-t|≤1/40000*M at trip
-    have c0 : 0≤c := by
-      dsimp only [c]
-      have e := (smooth_triple_scale X X 0 z y y xbig le_rfl (by omega) (by omega)).1
-      have g := (smooth_triple_scale X X 0 y (3*X) y xbig le_rfl (by omega) (by omega)).1
-      linarith only [e,g]
-    have c1 : c≤1 := (show c≤139/200 from co).trans (by norm_num)
-    have loss := ((mul_le_mul_of_nonneg_left (le_abs_self (f 2-t)) c0).trans ((mul_le_of_le_one_left (abs_nonneg _) c1).trans trip))
-    have mEq := mixed_model_convolution pz X z y m h
-    change _=f 0-c*f 2 at mEq
-    have left := prev m dm ne'.1
-    rw [mEq] at left
-    change f 0-c*f 2≤_+M/5000 at left
-    rw [single_model_convolution]
-    change (1-c)*t≤_+M/4000
-    linarith only [(abs_le.mp prime).1,loss,left]
-
 
 open MathlibNt.SieveTheory.LinearSieve
 
@@ -38816,6 +38436,373 @@ theorem chen_principal_model_scale :
     field_simp [bp.ne',lp.ne',bp,lp]
     nlinarith only [one]
   exact low.trans (mul_le_mul_of_nonneg_left (main P p2 pz) (div_nonneg sp.le lp.le))
+
+/-- The prime column and either ordered triple column, with their original
+logarithmic weight and beta pre-sieve on the opposite translate. -/
+def betaArithmeticColumn (X P D lo hi y : ℕ) (shift i : Bool) :=
+  let s : ℕ := if shift then 2 else 0
+  let t : ℕ := if shift then 0 else 2
+  inWindow (X/2) X (fun n => betaWeight P D i (n+t)*rawColumn X 0 lo hi y (!shift) 0 (n+s))
+
+private theorem arithmetic_column_split {P₁ P : ℕ} (hz : P₁≤P) (X D lo hi y m : ℕ)
+    (shift i : Bool) (a : ℝ) (h : ℕ → ℝ) :
+    let s : ℕ := if shift then 2 else 0
+    let t : ℕ := if shift then 0 else 2
+    let test (f : ℕ → ℝ) := convolution (inWindow (X/2) X f) h m
+    convolution (betaArithmeticColumn X P₁ D lo hi y shift i) h m =
+      test (fun n => betaWeight P₁ D i (n+t)*rawColumn X P lo hi y (!shift) a (n+s))+
+      a*test (fun n => cramer P (n+s)*(betaWeight P₁ D i (n+t)-cramer P₁ (n+t)))+
+      a*test (fun n => exactPair P₁ n*middleRough P₁ P (n+s)) := by
+  intro s t test
+  have pair n : cramer P₁ (n+s)*cramer P₁ (n+t)=exactPair P₁ n := by
+    cases shift <;> simp [s,t,exactPair,mul_comm]
+  dsimp only [test,convolution,betaArithmeticColumn]
+  rw [mul_sum,mul_sum,←sum_add_distrib,←sum_add_distrib]
+  apply sum_congr rfl; intro b _
+  by_cases win : b.1∈Ioc (X/2) X
+  · simp only [inWindow,ite_eq_left win,rawColumn,zero_mul,sub_zero]
+    change betaWeight P₁ D i (b.1+t)*_ *h b.2=betaWeight P₁ D i (b.1+t)*(_-a*cramer P (b.1+s))*h b.2+_+_
+    rw [cramer_split hz (b.1+s),←pair b.1]
+    ring
+  · simp [inWindow,win]
+
+/-- Two-sided replacement by the same pair for either arithmetic column,
+at an arbitrarily prescribed relative tolerance. -/
+theorem beta_arithmetic_column_test {ρ : ℝ} (rp : 0<ρ) :
+    ∀ᶠ T : ℕ in atTop, let V := 16*T
+    let μ := 1/((2*V^6:ℕ):ℝ)
+    0<μ ∧ ∀ᶠ X : ℕ in atTop,
+    let P₁ := cut X (V^6)
+    let D := P₁^(V+500)
+    ∀ lo hi y : ℕ, ⌊(X:ℝ)^(1/10:ℝ)⌋₊≤lo → |tripleUpperScale X lo hi y|≤1 →
+    ∀ (shift i j k : Bool) (h : ℕ → ℝ),Majorized h (fun n => |betaWeight P₁ D j n| * |betaWeight P₁ D k (n+2)|) →
+      let a := if shift then tripleUpperScale X lo hi y else 1
+      ∃ E : Finset ℕ,(E.card:ℝ)≤12*(X:ℝ)^(1-μ/2) ∧
+        ∀ m : ℕ,5*X≤4*m → 4*m≤7*X → Nat.mod m 6=4 → Compatible m → m∉E →
+          |convolution (betaArithmeticColumn X P₁ D lo hi y shift i) h m-
+            a*convolution (modelWeight X P₁) h m|≤ρ*
+            convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m := by
+  let e := ρ/3
+  have ep : 0<e := by dsimp only [e]; positivity
+  obtain ⟨N,atV⟩ := eventually_atTop.mp ((switched_test_replacement (α:=1/10) (ρ:=e) (by norm_num) (by norm_num) ep).and (mixed_beta_replacement ep))
+  filter_upwards [exact_middle_test ep,eventually_ge_atTop (max N 50000)] with T mid big
+  intro V μ
+  have tv : T≤V := by dsimp only [V]; omega
+  have v50 : 50000≤V := ((le_max_right ..).trans big).trans tv
+  obtain ⟨⟨_,raw⟩,mixed⟩ := atV V (((le_max_left ..).trans big).trans tv)
+  obtain ⟨mp,middle⟩ := mid
+  have u0 : 0<((V^6:ℕ):ℝ) := by exact_mod_cast Nat.pow_pos (show 0<V by omega) (n:=6)
+  have grow := ((tendsto_rpow_atTop (one_div_pos.mpr u0)).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
+  refine ⟨mp,?_⟩
+  filter_upwards [raw,mixed,middle,grow,eventually_ge_atTop (2:ℕ)] with X point gap med high x2
+  intro P₁ D lo hi y floor cap shift i j k h ht a
+  let s : ℕ := if shift then 2 else 0
+  let t : ℕ := if shift then 0 else 2
+  let P := cut X V
+  have xv : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
+  have vv : (1:ℝ)≤V := by exact_mod_cast (show 1≤V by omega)
+  have px : P≤X := Nat.floor_le_of_le (Real.rpow_le_self_of_one_le xv ((div_le_one (zero_lt_one.trans_le vv)).mpr vv))
+  have cut := deeper_level v50 (by omega : 1≤X)
+  have p2 : 2≤P₁ := Nat.le_floor high
+  have level : P₁^500≤D := Nat.pow_le_pow_right (by omega) (by omega)
+  have ac : |a|≤1 := by cases shift <;> simp_all only [a,ite_true,Bool.false_eq_true,ite_false,abs_one,le_refl]
+  obtain ⟨w,wc,we⟩ := beta_divisor_expansion p2 level i
+  obtain ⟨A,sa,ha⟩ := point.2 lo hi y D floor cap level cut.2 shift i j k w h wc
+    (fun n _ => (congrArg abs (we (n+t))).le) ht
+  obtain ⟨B,sb,hb⟩ := med s j k h ht
+  refine ⟨A∪B,?_,?_⟩
+  · have v1 : (1:ℝ)≤V := by exact_mod_cast (show 1≤V by omega)
+    have vp := zero_lt_one.trans_le v1
+    have r : μ/2≤(1/(V:ℝ)^4)/4 := by
+      dsimp only [μ]; push_cast; rw [div_div,div_div]
+      exact one_div_le_one_div_of_le (by positivity) (by linarith only [pow_le_pow_right₀ v1 (by decide : 4≤6)])
+    have sa' := sa.trans (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast (show 1≤X by omega)) (sub_le_sub_left r 1)) (by norm_num : (0:ℝ)≤6))
+    have union := (by exact_mod_cast card_union_le A B : ((A∪B).card:ℝ)≤(A.card:ℝ)+B.card)
+    linarith only [union,sa',sb]
+  · intro m ml mh m6 ok out
+    have ne := not_or.mp (fun hh => out (mem_union.mpr hh))
+    let test (f : ℕ → ℝ) := convolution (inWindow (X/2) X f) h m
+    let M := convolution (restrictCubes 7 (modelWeight X P₁)) (restrictCubes 13 (modelWeight X P₁)) m
+    let R := test (fun n => betaWeight P₁ D i (n+t)*rawColumn X P lo hi y (!shift) a (n+s))
+    let G := test (fun n => cramer P (n+s)*(betaWeight P₁ D i (n+t)-cramer P₁ (n+t)))
+    let C := test (fun n => exactPair P₁ n*middleRough P₁ P (n+s))
+    let H := convolution (modelWeight X P₁) h m
+    have est := ha m ml mh m6 ok ne.1
+    simp only [we] at est
+    have er : |R|≤e*M := by
+      cases shift
+      · exact (le_add_of_nonneg_right (abs_nonneg _)).trans est
+      · exact (le_add_of_nonneg_left (abs_nonneg _)).trans est
+    have eg : |G|≤e*M := gap P m cut.1 px ml mh m6 ok shift i j k h ht
+    have ec := hb m ml mh m6 ok ne.2
+    have hmodel : H=test (exactPair P₁) := by simpa only [one_mul] using single_model_convolution P₁ X m h 1
+    change |C-test (exactPair P₁)|≤e*M at ec
+    rw [←hmodel] at ec
+    have scale (v : ℝ) (hv : |v|≤e*M) : |a*v|≤e*M := by rw [abs_mul]; exact (mul_le_of_le_one_left (abs_nonneg v) ac).trans hv
+    have eq := arithmetic_column_split cut.1 X D lo hi y m shift i a h
+    change _=R+a*G+a*C at eq
+    change |_-a*H|≤ρ*M
+    rw [eq,show R+a*G+a*C-a*H=R+a*G+a*(C-H) by ring]
+    exact (abs_add_le ..).trans ((add_le_add ((abs_add_le ..).trans (add_le_add er (scale G eg))) (scale (C-H) ec)).trans_eq (by dsimp only [e]; ring))
+
+private theorem rosser_euler_bracket {D : ℕ} (dp : 1<D) (ν : ℕ → ℝ) (S : Finset ℕ)
+    (ok : ∀ p∈S,p.Prime ∧ p<D ∧ 0≤ν p ∧ ν p≤1) :
+    lowerRosserSetDensitySum ν D S≤∏ p∈S,(1-ν p) ∧
+    (∏ p∈S,(1-ν p))≤upperRosserSetDensitySum ν D S := by
+  induction S using Finset.induction_on_min with
+  | empty =>
+    have low : lowerRosserSetDensitySum ν D ∅=1 := by simpa [lowerRosserSetRelativeDensity] using lowerRosserSetRelativeDensity_empty ν dp
+    simp [low,upperRosserSetDensitySum_empty ν dp]
+  | @insert q S less ih =>
+    have out : q∉S := fun h => (lt_irrefl q) (less q h)
+    have cut := ok q (mem_insert_self ..)
+    have tail p (h : p∈S) := ok p (mem_insert_of_mem h)
+    obtain ⟨l,u⟩ := ih tail
+    have bd (f : Finset ℕ → Prop) [DecidablePred f] :
+        0≤ν q*∑ s∈S.powerset.filter f,∏ p∈s,ν p := mul_nonneg cut.2.2.1
+      (sum_nonneg (fun s hs => prod_nonneg (fun p hp => (tail p (mem_powerset.mp (mem_filter.mp hs).1 hp)).2.2.1)))
+    rw [prod_insert out,lowerRosserSetDensitySum_insert_min ν out cut.1 cut.2.1 (fun p h => (less p h).le),
+      upperRosserSetDensitySum_insert_eq_euler_add_boundary ν out cut.1 cut.2.1 (fun p h => (less p h).le)]
+    exact ⟨(sub_le_self _ (bd _)).trans (mul_le_mul_of_nonneg_left l (sub_nonneg.mpr cut.2.2.2)),
+      (mul_le_mul_of_nonneg_left u (sub_nonneg.mpr cut.2.2.2)).trans (le_add_of_nonneg_right (bd _))⟩
+
+private theorem band_density_bracket {P z D : ℕ} (p2 : 2≤P) (dp : 1<D) (zd : z<D) :
+    (bandRosserDensity P z D false).re≤progressionProduct (bandModulus P z) ∧
+    progressionProduct (bandModulus P z)≤(bandRosserDensity P z D true).re := by
+  let M := bandModulus P z
+  obtain ⟨sf,odd,cap⟩ := band_principal_data (W:=z) p2
+  let S := ChenSieve.progressionSieve M sf odd
+  have each p (h : p∈M.primeFactors) :=
+    And.intro (Nat.prime_of_mem_primeFactors h) (Nat.dvd_of_mem_primeFactors h)
+  have cut := rosser_euler_bracket dp S.nu M.primeFactors (fun p h => ⟨(each p h).1,(cap p h).trans_lt zd,
+    (S.nu_pos_of_prime p (each p h).1 (each p h).2).le,(S.nu_lt_one_of_prime p (each p h).1 (each p h).2).le⟩)
+  rw [band_density_as_real,band_density_as_real,Complex.ofReal_re,Complex.ofReal_re]
+  change principalDensity M (lowerRosserWeight M D)≤_ ∧ _≤principalDensity M (upperRosserWeight M D)
+  rw [ChenSieve.principal_density_eq sf odd,ChenSieve.principal_density_eq sf odd]
+  change S.mainSum (lowerRosserWeight S.prodPrimes D)≤_ ∧ _≤S.mainSum (upperRosserWeight S.prodPrimes D)
+  rw [mainSum_lowerRosserWeight_eq_setDensitySum S D,mainSum_upperRosserWeight_eq_setDensitySum S D]
+  exact cut
+
+/-- Uniform relative size of every signed principal coefficient, on the
+same levels at which the Chen combination is strictly positive. -/
+theorem chen_signed_principal_budget :
+    ∃ h K : ℝ,0<h ∧ h<1/10 ∧ 0<K ∧ ∀ᶠ X : ℕ in atTop,
+    let z := ⌊(X:ℝ)^(1/10:ℝ)⌋₊
+    let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
+    let W := ⌊(X:ℝ)^(1/6:ℝ)⌋₊
+    let D := ⌊(X:ℝ)^(1/2-h/20)⌋₊
+    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
+    ∀ P : ℕ,2≤P → P≤z →
+    let A := progressionProduct (bandModulus P z)
+    let p := (bandRosserDensity P z D false).re-
+      (∑ m∈mediumPrimeRows z y,(bandRosserDensity P z (D/m) true).re/(m.totient:ℝ))/2
+    let u := (bandRosserDensity P z D true).re
+    let v := (bandRosserDensity P W D true).re
+    A*(suzukiLowerSieveAmplitude/5000)≤p-c*v/2 ∧ |p|+2*|u|+3/2*|v|≤K*A := by
+  obtain ⟨h,hp,hs,pos⟩ := positive_chen_principal
+  obtain ⟨T,run⟩ := rosser_principal_coefficients 3 (by norm_num) (by norm_num) 1 (by norm_num)
+  let H := |suzukiContinuousUpperFactor 2|+1
+  have qp : 0<H := by dsimp only [H]; positivity
+  refine ⟨h,1+4*H,hp,hs,by positivity,?_⟩
+  filter_upwards [pos,chen_subhalf_levels (max T 2) hp hs,
+    progression_band_ratio (a:=1/10) (b:=1/6) (by norm_num) (by norm_num) (by norm_num : (0:ℝ)<1/10),
+    eventually_ge_atTop (128^4:ℕ)] with X positive bounds ratio xbig
+  intro z y W D c P p2 pz A p u v
+  obtain ⟨large,z2,w2,_,wD,rows⟩ := bounds
+  have d2 : 2≤D := (le_max_right ..).trans large
+  have d1 : (1:ℝ)≤D := by exact_mod_cast (show 1≤D by omega)
+  have x1 : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
+  have zw : z≤W := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1 (by norm_num : (1/10:ℝ)≤1/6))
+  have wcap : W<⌈(D:ℝ)^(1/2:ℝ)⌉₊ := wD.trans_le (Nat.ceil_le_ceil (Real.rpow_le_rpow_of_exponent_le d1
+    (one_div_le_one_div_of_le (by norm_num) (by linarith only [hs]))))
+  have wd := wcap.trans_le (Nat.ceil_le.mpr (Real.rpow_le_self_of_one_le d1 (by norm_num)))
+  have upper (Z : ℕ) (bound : Z≤W) (zmin : 2≤Z) :
+      (bandRosserDensity P Z D true).re≤progressionProduct (bandModulus P Z)*H := by
+    obtain ⟨sf,odd,cap⟩ := band_principal_data (W:=Z) p2
+    have a0 := progression_band_pos (z:=Z) p2
+    rw [band_density_as_real,Complex.ofReal_re]
+    exact ((run D ((le_max_left ..).trans large) _ sf odd).2 2 (by norm_num) (by norm_num)
+      (zmin.trans (bound.trans_lt wcap).le) (fun m hm => (cap m hm).trans_lt (bound.trans_lt wcap))).trans
+      (mul_le_mul_of_nonneg_left (by dsimp only [H]; linarith only [le_abs_self (suzukiContinuousUpperFactor 2)]) a0.le)
+  have a0 := progression_band_pos (z:=z) p2
+  have b0 := progression_band_pos (z:=W) p2
+  have us := band_density_bracket p2 (by omega : 1<D) (zw.trans_lt wd)
+  have vs := band_density_bracket p2 (by omega : 1<D) wd
+  have small : progressionProduct (bandModulus P W)≤A := by
+    have r := ratio P p2 pz
+    exact r.trans (mul_le_of_le_one_right a0.le (by norm_num))
+  have up : u≤A*H := upper z zw z2
+  have vp : v≤A*H := (upper W le_rfl w2).trans (mul_le_mul_of_nonneg_right small qp.le)
+  have med : 0≤∑ m∈mediumPrimeRows z y,(bandRosserDensity P z (D/m) true).re/(m.totient:ℝ) := by
+    apply sum_nonneg; intro m hm
+    obtain ⟨l,smin,_,zcap⟩ := rows m hm
+    have l2 : 2≤D/m := (le_max_right ..).trans l
+    have d1' : (1:ℝ)≤(D/m:ℕ) := by exact_mod_cast (show 1≤D/m by omega)
+    have md := zcap.trans_le (Nat.ceil_le.mpr (Real.rpow_le_self_of_one_le d1'
+      ((div_le_one (by linarith only [smin])).mpr (by linarith only [smin]))))
+    exact div_nonneg (a0.le.trans (band_density_bracket p2 (by omega : 1<D/m) md).2) (Nat.cast_nonneg _)
+  have pmax : p≤A := (sub_le_self _ (div_nonneg med (by norm_num))).trans us.1
+  have non (l r : ℕ) := (smooth_triple_scale X X 0 l r y xbig le_rfl (by omega) (Nat.zero_le _)).1
+  have cn : 0≤c := add_nonneg (non z y) (mul_nonneg (by norm_num) (non y (3*X)))
+  have vnon : 0≤v := b0.le.trans vs.2
+  have unon : 0≤u := a0.le.trans us.2
+  have comb : A*(suzukiLowerSieveAmplitude/5000)≤p-c*v/2 := positive P p2 pz
+  have gnon : 0 ≤ suzukiLowerSieveAmplitude/5000 := by linarith only [ChenSieve.chen_main_term_margin.1]
+  have pnon : 0≤p := (mul_nonneg a0.le gnon).trans (comb.trans (sub_le_self _ (div_nonneg (mul_nonneg cn vnon) (by norm_num))))
+  refine ⟨comb,?_⟩
+  rw [abs_of_nonneg pnon,abs_of_nonneg unon,abs_of_nonneg vnon]
+  nlinarith only [pmax,up,vp,mul_nonneg a0.le qp.le]
+
+private theorem real_principal_columns (P D₁ z y W D n : ℕ) :
+    let a := (bandRosserDensity P z D false).re-
+      (∑ m∈mediumPrimeRows z y,(bandRosserDensity P z (D/m) true).re/(m.totient:ℝ))/2
+    let u := (bandRosserDensity P z D true).re
+    let v := (bandRosserDensity P W D true).re
+    (chenMajorPrincipal P D₁ z y W D n).re =
+      (if n.Prime then betaFlag P D₁ (n+2) true*a+
+        (betaFlag P D₁ (n+2) false-betaFlag P D₁ (n+2) true)*u else 0)-
+      betaFlag P D₁ n true*v*tripleLoss z y (n+2) := by
+  intro a u v
+  have eq : chenMajorPrincipal P D₁ z y W D n =
+      (((if n.Prime then betaFlag P D₁ (n+2) true*a+
+        (betaFlag P D₁ (n+2) false-betaFlag P D₁ (n+2) true)*u else 0)-
+        betaFlag P D₁ n true*v*tripleLoss z y (n+2):ℝ):ℂ) := by
+    dsimp only [chenMajorPrincipal,primeMainPrincipal,a,u,v]
+    simp_rw [band_density_as_real,Complex.ofReal_re]
+    by_cases pr : n.Prime <;> simp only [ite_eq_left,ite_eq_right,pr,not_false_eq_true] <;> push_cast <;> ring
+  rw [eq,Complex.ofReal_re]
+
+private theorem principal_columns_convolution {X : ℕ} (xp : 1≤X) (P D₁ z y W D m : ℕ) (h : ℕ → ℝ) :
+    let a := (bandRosserDensity P z D false).re-
+      (∑ p∈mediumPrimeRows z y,(bandRosserDensity P z (D/p) true).re/(p.totient:ℝ))/2
+    let u := (bandRosserDensity P z D true).re
+    let v := (bandRosserDensity P W D true).re
+    let C (s i : Bool) (l b : ℕ) := convolution (betaArithmeticColumn X P D₁ l b y s i) h m
+    Real.log X*convolution (inWindow (X/2) X (fun n => (chenMajorPrincipal P D₁ z y W D n).re)) h m =
+      primeSurvival P*(a*C false true z y+u*C false false z y-u*C false true z y-
+        (v/2)*C true true z y-v*C true true y (3*X)) := by
+  intro a u v C
+  dsimp only [C,convolution]
+  simp only [mul_sum,←sum_add_distrib,←sum_sub_distrib]
+  apply sum_congr rfl; intro b _
+  by_cases win : b.1∈Ioc (X/2) X
+  · have upto : b.1+2≤3*X := by have hh := (mem_Ioc.mp win).2; omega
+    have eql := CommonModel.triple_upper (lo:=y) (y:=y) upto
+    have val := real_principal_columns P D₁ z y W D b.1
+    change _=(if b.1.Prime then betaFlag P D₁ (b.1+2) true*a+(betaFlag P D₁ (b.1+2) false-betaFlag P D₁ (b.1+2) true)*u else 0)-betaFlag P D₁ b.1 true*v*tripleLoss z y (b.1+2) at val
+    simp only [inWindow,betaArithmeticColumn,ite_eq_left win,rawColumn,val,tripleLoss,eql,betaFlag,
+      Bool.false_eq_true,ite_true,ite_false,Bool.not_true,Bool.not_false,Nat.add_zero,zero_mul,sub_zero]
+    by_cases p : b.1.Prime <;> by_cases f : triple z y y (b.1+2) <;> by_cases g : triple y (3*X) y (b.1+2) <;>
+      simp only [p,f,g,ite_true,ite_false] <;> ring
+  · simp [betaArithmeticColumn,inWindow,win]
+
+/-- On central admissible targets, all signed terms of the actual principal
+expression share one model, with an arbitrary fraction of its own margin. -/
+theorem chen_principal_comparison {ρ : ℝ} (rp : 0<ρ) :
+    ∃ η : ℝ,0<η ∧ η<1/10 ∧ ∀ᶠ T : ℕ in atTop,
+    let V := 16*T
+    let μ := 1/((2*V^6:ℕ):ℝ)
+    0<μ ∧ ∀ᶠ X : ℕ in atTop,
+    let P := cut X (V^6)
+    let D₁ := P^(V+500)
+    let z := cut X 10
+    let y := ⌊(X:ℝ)^(8/25:ℝ)⌋₊
+    let W := ⌊(X:ℝ)^(1/6:ℝ)⌋₊
+    let D := ⌊(X:ℝ)^(1/2-η/20)⌋₊
+    let v := primeSurvival P/Real.log X*(progressionProduct (bandModulus P z)*(suzukiLowerSieveAmplitude/5000))
+    let targets := (Icc X (2*X)).filter (fun m => 5*X≤4*m ∧ 4*m≤7*X ∧ Nat.mod m 6=4 ∧ Compatible m)
+    let M := modelWeight X P
+    ∀ j k : Bool,SieveComparison targets ⌊48*(X:ℝ)^(1-μ/2)⌋₊
+      (inWindow (X/2) X (fun n => (chenMajorPrincipal P D₁ z y W D n).re)) (fun n => v*M n)
+      (fun n => |betaWeight P D₁ j n| * |betaWeight P D₁ k (n+2)|)
+      (fun m => ρ*v*convolution (restrictCubes 7 M) (restrictCubes 13 M) m) := by
+  obtain ⟨η,K,ep,es,kp,budget⟩ := chen_signed_principal_budget
+  let g := suzukiLowerSieveAmplitude/5000
+  have gp : 0<g := by dsimp only [g]; linarith only [ChenSieve.chen_main_term_margin.1]
+  let e := ρ*g/K
+  have er : 0<e := div_pos (mul_pos rp gp) kp
+  have pay : K*e=ρ*g := by dsimp only [e]; field_simp
+  refine ⟨η,ep,es,?_⟩
+  filter_upwards [beta_arithmetic_column_test er,eventually_ge_atTop (10:ℕ)] with T work big
+  intro V μ
+  obtain ⟨mp,run⟩ := work
+  have V10 : 10≤V := by dsimp only [V]; omega
+  have V6 : 10≤V^6 := V10.trans (by simpa only [pow_one] using Nat.pow_le_pow_right (n:=V) (by omega) (by decide : 1≤6))
+  have U10 : (10:ℝ)≤(V^6:ℕ) := by exact_mod_cast V6
+  have small := ((tendsto_rpow_atTop (one_div_pos.mpr (by linarith only [U10] : (0:ℝ)<(V^6:ℕ)))).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
+  refine ⟨mp,?_⟩
+  filter_upwards [run,budget,small,switched_block_coefficient,eventually_ge_atTop (128^4:ℕ)] with X test bounds pbig co xbig
+  intro P D₁ z y W D v targets M j k h ht
+  have xx : 1≤X := by omega
+  have x1 : (1:ℝ)<X := by exact_mod_cast (show 1<X by omega)
+  have lp := Real.log_pos x1
+  have p2 : 2≤P := Nat.le_floor pbig
+  have pz : P≤z := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1.le (one_div_le_one_div_of_le (by norm_num) U10))
+  have zy : z≤y := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1.le (by norm_num : (1:ℝ)/10≤8/25))
+  let c₁ := tripleUpperScale X z y y
+  let c₂ := tripleUpperScale X y (3*X) y
+  have nn (l r : ℕ) := (smooth_triple_scale X X 0 l r y xbig le_rfl (by omega) (Nat.zero_le _)).1
+  have c₁p : 0≤c₁ := nn z y
+  have c₂p : 0≤c₂ := nn y (3*X)
+  change c₁+2*c₂≤139/200 at co
+  have c₁u : |c₁|≤1 := by rw [abs_of_nonneg c₁p]; linarith only [co,c₂p]
+  have c₂u : |c₂|≤1 := by rw [abs_of_nonneg c₂p]; linarith only [co,c₁p]
+  obtain ⟨E₁,s₁,p₁⟩ := test z y y le_rfl c₁u false true j k h ht
+  obtain ⟨E₂,s₂,p₂⟩ := test z y y le_rfl c₁u false false j k h ht
+  obtain ⟨E₃,s₃,p₃⟩ := test z y y le_rfl c₁u true true j k h ht
+  obtain ⟨E₄,s₄,p₄⟩ := test y (3*X) y zy c₂u true true j k h ht
+  refine ⟨(E₁∪E₂)∪(E₃∪E₄),?_,?_⟩
+  · apply Nat.le_floor
+    have card (A B : Finset ℕ) : ((A∪B).card:ℝ)≤(A.card:ℝ)+B.card := by exact_mod_cast card_union_le A B
+    linarith only [card (E₁∪E₂) (E₃∪E₄),card E₁ E₂,card E₃ E₄,s₁,s₂,s₃,s₄]
+  · intro m dm out
+    obtain ⟨_,ml,mh,six,ok⟩ := mem_filter.mp dm
+    simp only [mem_union,not_or] at out
+    let A := progressionProduct (bandModulus P z)
+    let a := (bandRosserDensity P z D false).re-
+      (∑ p∈mediumPrimeRows z y,(bandRosserDensity P z (D/p) true).re/(p.totient:ℝ))/2
+    let b := (bandRosserDensity P z D true).re
+    let d := (bandRosserDensity P W D true).re
+    let C (s i : Bool) (l u : ℕ) := convolution (betaArithmeticColumn X P D₁ l u y s i) h m
+    let N := convolution (restrictCubes 7 M) (restrictCubes 13 M) m
+    let H := convolution M h m
+    let R := convolution (inWindow (X/2) X (fun n => (chenMajorPrincipal P D₁ z y W D n).re)) h m
+    let S := primeSurvival P
+    have sp := (RoughModel.survival_pos P).le
+    have hn : 0≤H := by
+      apply sum_nonneg; intro u _
+      exact mul_nonneg (by dsimp only [M,modelWeight]; split_ifs <;> positivity) (ht u.2).1
+    have np : 0≤N := Gallagher.masked_model_nonnegative X P m
+    obtain ⟨margin,coeff⟩ := bounds P p2 pz
+    change A*g≤a-(c₁+2*c₂)*d/2 at margin
+    change |a|+2*|b|+3/2*|d|≤K*A at coeff
+    have x := p₁ m ml mh six ok out.1.1
+    have y' := p₂ m ml mh six ok out.1.2
+    have z' := p₃ m ml mh six ok out.2.1
+    have w := p₄ m ml mh six ok out.2.2
+    change |C false true z y-1*H|≤e*N at x
+    change |C false false z y-1*H|≤e*N at y'
+    change |C true true z y-c₁*H|≤e*N at z'
+    change |C true true y (3*X)-c₂*H|≤e*N at w
+    have row (t f : ℝ) (hh : |f|≤e*N) := abs_le.mp ((abs_mul t f).le.trans (mul_le_mul_of_nonneg_left hh (abs_nonneg t)))
+    let B := a*C false true z y+b*C false false z y-b*C false true z y-(d/2)*C true true z y-d*C true true y (3*X)
+    have bound : (A*g)*H≤B+(K*A)*(e*N) := by
+      dsimp only [B]
+      linarith only [mul_le_mul_of_nonneg_right margin hn, mul_le_mul_of_nonneg_right coeff (mul_nonneg er.le np),
+        (row a _ x).1,(row b _ y').1,(row b _ x).2,(row d _ z').2,(row d _ w).2]
+    have main : Real.log X*R=S*B := principal_columns_convolution xx P D₁ z y W D m h
+    have scalar : Real.log X*v=S*(A*g) := by dsimp only [v,S,A,g]; field_simp
+    have eq : convolution (fun n => v*M n) h m=v*H := by
+      dsimp only [convolution,H]; rw [mul_sum]; apply sum_congr rfl; intro _ _; ring
+    rw [eq]
+    change v*H≤R+ρ*v*N
+    apply le_of_mul_le_mul_left (a:=Real.log X) _ lp
+    rw [←mul_assoc,scalar,mul_add,main,show Real.log X*(ρ*v*N)=ρ*(Real.log X*v)*N by ring,scalar]
+    have cost : S*(K*A*(e*N))=ρ*(S*(A*g))*N := by rw [show S*(K*A*(e*N))=S*A*(K*e)*N by ring,pay]; ring
+    have good := mul_le_mul_of_nonneg_left bound sp
+    change S*(A*g*H)≤S*(B+K*A*(e*N)) at good
+    rw [mul_add,cost] at good
+    simpa only [mul_assoc] using good
 
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.ArcSmoothing
