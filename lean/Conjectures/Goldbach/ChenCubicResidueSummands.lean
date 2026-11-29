@@ -3165,12 +3165,12 @@ private theorem ordered_pairs_card (E : Finset ℕ) :
 
 /-- Differencing the square of a modulus turns two small phases into an ordinary
 near-integer frequency. Its positive divisor and its value recover the ordered pair. -/
-private theorem quadratic_hits_pairs (θ : ℝ) (Z : ℝ) (D Y t : ℕ) (ht : 0 < t) (htY : t ≤ Y)
+private theorem quadratic_hits_pairs_dvd (θ : ℝ) (Z : ℝ) (D Y t : ℕ) (ht : 0 < t) (htY : t ≤ Y)
     (S : Finset ℕ) (hs : S ⊆ Icc 1 D) :
     (quadraticHits θ Z t S).card^2 ≤ S.card +
-      2*(∑ k ∈ nearIndices θ (Y*D^2) Z, k.divisors.card) := by
+      2*(∑ k ∈ (nearIndices θ (Y*D^2) Z).filter (t∣·), k.divisors.card) := by
   let E := quadraticHits θ Z t S
-  let A := nearIndices θ (Y*D^2) Z
+  let A := (nearIndices θ (Y*D^2) Z).filter (t∣·)
   let P := (E ×ˢ E).filter (fun p => p.2 < p.1)
   let val := fun u v : ℕ => t*(u-v)*(u+v)
   let key := fun p : ℕ × ℕ => (⟨val p.1 p.2,p.1-p.2⟩ : (i : ℕ) × ℕ)
@@ -3200,7 +3200,8 @@ private theorem quadratic_hits_pairs (θ : ℝ) (Z : ℝ) (D Y t : ℕ) (ht : 0 
       _ ≤ |θ*(val u v:ℝ)-((b-c:ℤ):ℝ)| := by rw [intDistance_eq_abs_sub_round]; exact round_le ..
       _ ≤ 1/Z+1/Z := by rw [heq]; exact (abs_sub ..).trans (add_le_add hb hc)
       _ = _ := by ring
-    exact mem_sigma.mpr ⟨mem_filter.mpr ⟨mem_Ioc.mpr ⟨hval,hbound⟩,hi⟩,
+    exact mem_sigma.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨mem_Ioc.mpr ⟨hval,hbound⟩,hi⟩,
+      dvd_mul_of_dvd_left (dvd_mul_right t _) _⟩,
       Nat.mem_divisors.mpr ⟨dvd_mul_of_dvd_left (dvd_mul_left _ _) _,hval.ne'⟩⟩
   have hinj : Set.InjOn key P := by
     rintro ⟨u,v⟩ hp ⟨w,z⟩ hp' he
@@ -3216,6 +3217,12 @@ private theorem quadratic_hits_pairs (θ : ℝ) (Z : ℝ) (D Y t : ℕ) (ht : 0 
   rw [card_sigma] at hc
   have hE : E.card ≤ S.card := card_filter_le ..
   exact (ordered_pairs_card E).trans (Nat.add_le_add hE (Nat.mul_le_mul_left 2 hc))
+
+private theorem quadratic_hits_pairs (θ Z : ℝ) (D Y t : ℕ) (ht : 0<t) (htY : t≤Y)
+    (S : Finset ℕ) (hs : S⊆Icc 1 D) :
+    (quadraticHits θ Z t S).card^2≤S.card+2*(∑ k∈nearIndices θ (Y*D^2) Z,k.divisors.card) := by
+  apply (quadratic_hits_pairs_dvd θ Z D Y t ht htY S hs).trans
+  exact Nat.add_le_add_left (Nat.mul_le_mul_left 2 (sum_le_sum_of_subset (filter_subset ..))) _
 
 /-- Cost of the divisor second moment on near-integer linear frequencies. -/
 def squarePairCost (N q : ℕ) (Z : ℝ) : ℝ :=
@@ -4513,6 +4520,193 @@ private theorem dispersion_frequency_average (θ : ℝ) (a : ℤ) (q : ℕ) (hq 
        _ = ((R \ E).card:ℝ)*C+(E.card:ℝ)*((K:ℝ)*H) := by simp
        _ ≤ _ := add_le_add (mul_le_mul_of_nonneg_right hnum hC) (mul_le_mul_of_nonneg_right hcard (by positivity))
 
+
+/-- Count all short differences j simultaneously. A near-integer frequency
+n obtained from two distinct r's admits j as a divisor, so the entire
+second moment costs at most the divisor square on each near-integer n. -/
+private theorem simultaneous_square_hits (θ Z : ℝ) (D K : ℕ) (R : Finset ℕ) (rows : R⊆Icc 1 D) :
+    (∑ j∈Icc 1 K,(quadraticHits θ Z j R).card^2) ≤
+      K*D+2*∑ k∈nearIndices θ (K*D^2) Z,k.divisors.card^2 := by
+  let A := nearIndices θ (K*D^2) Z
+  let I := Icc 1 K
+  have divs (k : ℕ) (hk : k∈A) : I.filter (·∣k)⊆k.divisors := by
+    intro j hj
+    exact Nat.mem_divisors.mpr ⟨(mem_filter.mp hj).2,(mem_Ioc.mp (mem_filter.mp hk).1).1.ne'⟩
+  have sweep : (∑ j∈I,∑ k∈A.filter (j∣·),k.divisors.card) ≤ ∑ k∈A,k.divisors.card^2 := by
+    simp_rw [sum_filter]
+    rw [sum_comm]
+    apply sum_le_sum; intro k hk
+    rw [←sum_filter,sum_const,nsmul_eq_mul,pow_two]
+    exact Nat.mul_le_mul_right _ (card_le_card (divs k hk))
+  have hrow := fun j (hj : j∈I) => quadratic_hits_pairs_dvd θ Z D K j (mem_Icc.mp hj).1 (mem_Icc.mp hj).2 R rows
+  calc
+    _ ≤ ∑ j∈I,(R.card+2*∑ k∈A.filter (j∣·),k.divisors.card) := sum_le_sum hrow
+    _ = K*R.card+2*(∑ j∈I,∑ k∈A.filter (j∣·),k.divisors.card) := by simp [I,sum_add_distrib,mul_sum]
+    _ ≤ _ := Nat.add_le_add (Nat.mul_le_mul_left _ (by simpa using card_le_card rows)) (Nat.mul_le_mul_left _ sweep)
+
+set_option maxHeartbeats 1400000 in
+/-- Average geometric costs of all squares r² and all short difference
+indices j. Here the remaining major denominator enters only through
+one-dimensional spacing at length K D². -/
+theorem simultaneous_dispersion_spacing (θ : ℝ) (a : ℤ) (q : ℕ) (hq : 0<q)
+    (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (D K J : ℕ) (R : Finset ℕ) (rows : R⊆Icc 1 D)
+    (divs : ∀ k∈Icc 1 (K*D^2),k.divisors.card≤J) (H Z : ℝ) (hp : 0≤H) (zp : 0<Z) :
+    let N := (K:ℝ)*(D:ℝ)^2
+    let A := (2*N/q+1)*(2+8*(q:ℝ)*(1+Real.log (2*(q:ℝ)))/Z)
+    (∑ r∈R,∑ j∈Icc 1 K,truncatedInv H (intDistance (θ*(r:ℝ)^2*j))) ≤
+      (D:ℝ)*K*Z+H*Real.sqrt ((K:ℝ)*(K*D+2*J^2*A)) := by
+  intro N A
+  let I := Icc 1 K
+  let E (j : ℕ) := quadraticHits θ Z j R
+  let good := nearIndices θ (K*D^2) Z
+  have supp (k : ℕ) (hk : k∈good) : k∈Icc 1 (K*D^2) := by
+    obtain ⟨h,g⟩ := mem_filter.mp hk
+    exact mem_Icc.mpr (mem_Ioc.mp h)
+  have cnt : (good.card:ℝ)≤A := by
+    have eq : ((K*D^2:ℕ):ℝ)=N := by push_cast; rfl
+    have w := nearIndices_card θ a q hq hc ha (K*D^2) Z zp
+    rw [eq] at w
+    exact w
+  have sqs : (∑ k∈good,(k.divisors.card:ℝ)^2)≤(J:ℝ)^2*A := calc
+    _ ≤ ∑ _k∈good,(J:ℝ)^2 := sum_le_sum fun k hk => pow_le_pow_left₀ (Nat.cast_nonneg _) (by exact_mod_cast divs k (supp k hk)) 2
+    _ = (J:ℝ)^2*(good.card:ℝ) := by simp [mul_comm]
+    _ ≤ _ := mul_le_mul_of_nonneg_left cnt (sq_nonneg _)
+  have hits : (∑ j∈I,((E j).card:ℝ)^2) ≤ (K:ℝ)*D+2*J^2*A := by
+    have pre : (∑ j∈I,((E j).card:ℝ)^2) ≤ (K:ℝ)*D+2*∑ k∈good,(k.divisors.card:ℝ)^2 := by
+      exact_mod_cast simultaneous_square_hits θ Z D K R rows
+    linarith only [pre,sqs]
+  have root : (∑ j∈I,((E j).card:ℝ)) ≤ Real.sqrt ((K:ℝ)*(K*D+2*J^2*A)) := by
+    have cs := sum_mul_sq_le_sq_mul_sq I (fun _ => (1:ℝ)) (fun j => ((E j).card:ℝ))
+    simp only [one_mul,one_pow,sum_const,nsmul_eq_mul,mul_one,I,Nat.card_Icc,Nat.add_sub_cancel] at cs
+    have hs := cs.trans (mul_le_mul_of_nonneg_left hits (Nat.cast_nonneg K))
+    exact (Real.le_sqrt (sum_nonneg fun _ _ => Nat.cast_nonneg _) ((sq_nonneg _).trans hs)).mpr hs
+  let F (j r : ℕ) := truncatedInv H (intDistance (θ*(r:ℝ)^2*j))
+  have regular (j r : ℕ) (hr : r∈R \ E j) : F j r≤Z := by
+    obtain ⟨row,out⟩ := mem_sdiff.mp hr
+    let x := θ*(r:ℝ)^2*j
+    have far : 1/Z < intDistance x := by
+      by_contra! near
+      apply out
+      refine mem_filter.mpr ⟨row,round x,?_⟩
+      rwa [show θ*j*(r:ℝ)^2=x by dsimp only [x]; ring,←intDistance_eq_abs_sub_round]
+    have pos := (one_div_pos.mpr zp).trans far
+    change truncatedInv H (intDistance x)≤Z
+    rw [truncatedInv,ite_eq_right pos.ne']
+    exact (min_le_right ..).trans (by simpa [zp.ne'] using (one_div_le_one_div_of_le (one_div_pos.mpr zp) far.le))
+  have line (j : ℕ) : (∑ r∈R,F j r)≤(D:ℝ)*Z+H*(E j).card := by
+    rw [←sum_sdiff (show E j⊆R from filter_subset ..)]
+    apply add_le_add
+    · calc _ ≤ ∑ _r∈R \ E j,Z := sum_le_sum (regular j)
+           _ = (((R \ E j).card:ℕ):ℝ)*Z := by simp
+           _ ≤ (D:ℝ)*Z := mul_le_mul_of_nonneg_right (by exact_mod_cast (card_le_card ((sdiff_subset (s:=R) (t:=E j)).trans rows)).trans_eq (by simp)) zp.le
+    · calc _ ≤ ∑ _r∈E j,H := sum_le_sum fun _ _ => truncatedInv_le_cap ..
+           _ = _ := by simp [mul_comm]
+  rw [sum_comm]
+  calc
+    _ ≤ ∑ j∈I,((D:ℝ)*Z+H*(E j).card) := sum_le_sum (fun j _ => line j)
+    _ = (D:ℝ)*K*Z+H*∑ j∈I,((E j).card:ℝ) := by simp [I,sum_add_distrib,mul_sum]; ring
+    _ ≤ _ := add_le_add le_rfl (mul_le_mul_of_nonneg_left root hp)
+
+private theorem simultaneous_spacing_gain {d k b q w h z L : ℝ}
+    (l1 : 1≤L) (d0 : 0≤d) (k0 : 0≤k) (b0 : 0≤b) (q0 : 0<q) (z0 : 0<z) (h0 : 0≤h)
+    (bcap : b≤L) (wcap : w≤L) (outer : L^48≤d) (length : L^48≤k*d^2)
+    (den : L^48≤q) (cut : L^48≤z) (right : q*L^48≤k*d^2*z) (regular : z*L^16≤h) :
+    let n := k*d^2
+    let A := (2*n/q+1)*(2+8*q*w/z)
+    (d*k*z+h*Real.sqrt (k*(k*d+2*b^2*A)))*L^16≤9*(d*k*h) := by
+  intro n A
+  have l0 := zero_lt_one.trans_le l1
+  have n0 : 0≤n := mul_nonneg k0 (sq_nonneg d)
+  have p (u v : ℕ) (le : u≤v) := pow_le_pow_right₀ l1 le
+  have term (v : ℝ) (vp : 0<v) (big : L^48≤v) : n/v*L^48≤n :=
+    (calc n/v*L^48 ≤ n/v*v := mul_le_mul_of_nonneg_left big (div_nonneg n0 vp.le)
+          _ = n := div_mul_cancel₀ _ vp.ne')
+  have qz : q/z*L^48≤n := by
+    rw [div_mul_eq_mul_div,div_le_iff₀ z0]
+    exact right
+  have cap : A*L^48≤30*(n*L) := calc
+    _ = 4*((n/q)*L^48)+2*L^48+16*w*((n/z)*L^48)+8*w*((q/z)*L^48) := by
+      dsimp only [A]; field_simp; ring
+    _ ≤ 4*n+2*n+16*L*n+8*L*n := by
+      apply add_le_add
+      · apply add_le_add
+        · exact add_le_add (mul_le_mul_of_nonneg_left (term q q0 den) (by norm_num))
+            (mul_le_mul_of_nonneg_left length (by norm_num))
+        · exact mul_le_mul (mul_le_mul_of_nonneg_left wcap (by norm_num)) (term z z0 cut)
+            (by positivity) (by positivity)
+      · exact mul_le_mul (mul_le_mul_of_nonneg_left wcap (by norm_num)) qz (by positivity) (by positivity)
+    _ ≤ _ := by linarith only [mul_le_mul_of_nonneg_left l1 n0]
+  have half : A*L^47≤30*n := by
+    apply le_of_mul_le_mul_right (a:=L) _ l0
+    convert cap using 1 <;> ring
+  have amp : b^2*L^32≤L^47 := calc
+    _ ≤ L^2*L^32 := mul_le_mul_of_nonneg_right (pow_le_pow_left₀ b0 bcap 2) (by positivity)
+    _ = L^34 := by ring
+    _ ≤ _ := p _ _ (by decide)
+  have ampA : A*(b^2*L^32)≤30*n := by
+    rcases le_total 0 A with ap | an
+    · exact (mul_le_mul_of_nonneg_left amp ap).trans half
+    · exact (mul_nonpos_of_nonpos_of_nonneg an (by positivity)).trans (by positivity)
+  have diag : d*L^32≤d^2 := by
+    simpa only [pow_two] using mul_le_mul_of_nonneg_left ((p _ _ (by decide : 32≤48)).trans outer) d0
+  have top : k*(k*d+2*b^2*A)*(L^16)^2≤(8*(d*k))^2 := calc
+    _ = k*(k*(d*L^32)+2*(A*(b^2*L^32))) := by ring
+    _ ≤ k*(k*d^2+2*(30*n)) :=
+      mul_le_mul_of_nonneg_left (add_le_add (mul_le_mul_of_nonneg_left diag k0)
+        (mul_le_mul_of_nonneg_left ampA (by norm_num))) k0
+    _ ≤ _ := by dsimp only [n]; nlinarith only [mul_nonneg (sq_nonneg d) (sq_nonneg k)]
+  have paid : Real.sqrt (k*(k*d+2*b^2*A))*L^16≤8*(d*k) := by
+    by_cases pos : 0≤k*(k*d+2*b^2*A)
+    · apply (sq_le_sq₀ (by positivity) (by positivity)).mp
+      rwa [mul_pow,Real.sq_sqrt pos]
+    · rw [Real.sqrt_eq_zero_of_nonpos (le_of_not_ge pos),zero_mul]; positivity
+  calc
+    _ = (d*k)*(z*L^16)+h*(Real.sqrt (k*(k*d+2*b^2*A))*L^16) := by ring
+    _ ≤ (d*k)*h+h*(8*(d*k)) := add_le_add (mul_le_mul_of_nonneg_left regular (by positivity))
+      (mul_le_mul_of_nonneg_left paid h0)
+    _ = _ := by ring
+
+private theorem unbalanced_energy_from_spacing (T V c D B U M G K J : ℕ)
+    (θ : ℝ) (hG : 0<G)
+    (R : Finset ℕ) (S : ℕ → Finset ℕ) (hR : R⊆Icc 1 D) (hS : ∀ r ∈ R, S r⊆Icc 1 B)
+    (hu : ∀ r ∈ R, ∀ s ∈ S r, c.Coprime (r*s)) (hlen : ∀ r ∈ R, V/r≤U)
+    (hcap : ∀ r ∈ R, ∀ s ∈ S r, ∀ t ∈ S r, T/(r*(s.lcm t))+1≤M*(s.gcd t))
+    (hK : B^2*U≤K) (hJ : ∀ j ∈ Icc 1 K, j.divisors.card≤J)
+    (hJS : ∀ r ∈ R, ∀ s ∈ S r, s.divisors.card≤J)
+    (f g : ℕ → ℂ) (hf : ∀ m ∈ Ioc (T/2) T, ‖f m‖≤1) (hg : ∀ n ∈ Ioc (V/2) V, ‖g n‖≤1)
+    (Y : ℝ) (spacing : (∑ r∈R,∑ j∈Icc 1 K,dispersionFrequency θ r ((M:ℝ)*G) j)≤Y) :
+    (∑ r∈R,∑ s∈S r,‖dyadicBilinear T V (r*s) c f g θ‖)^2 ≤
+      (D:ℝ)*T*V*(D*(M*J*(B:ℝ)^2+2*(U:ℝ)*M*(J*B^2)/G)+2*(J:ℝ)^2*Y) := by
+  let H := (M:ℝ)*G
+  let F := fun r => ∑ j ∈ Icc 1 K,dispersionFrequency θ r H j
+  let A := (M:ℝ)*J*(B:ℝ)^2+2*(U:ℝ)*M*(J*(B:ℝ)^2)/G
+  let rows := fun r => ∑ p ∈ S r ×ˢ Ioc (V/2) V, ∑ j ∈ S r ×ˢ Ioc (V/2) V, dispersionCost T r p.1 j.1 p.2 j.2 θ
+  have hA : 0≤A := by dsimp only [A]; positivity
+  have hn : (R.card:ℝ)≤D := by exact_mod_cast (card_le_card hR).trans_eq (by simp)
+  have hrow (r : ℕ) (hr : r∈R) : rows r ≤ (V:ℝ)*(A+2*(J:ℝ)^2*F r) := by
+    apply (unbalanced_dispersion_row T V r B G K J (mem_Icc.mp (hR hr)).1 hG θ M (Nat.cast_nonneg _) (S r) (hS r hr)
+      (fun s hs t ht => by exact_mod_cast hcap r hr s hs t ht)
+      ((Nat.mul_le_mul_left _ (hlen r hr)).trans hK) hJ (hJS r hr)).trans
+    dsimp only [A,H,F]
+    gcongr; exact_mod_cast hlen r hr
+  have hsum : (∑ r ∈ R, rows r) ≤ (V:ℝ)*(D*A+2*(J:ℝ)^2*(Y)) := calc
+    _ ≤ ∑ r ∈ R, (V:ℝ)*(A+2*(J:ℝ)^2*F r) := sum_le_sum hrow
+    _ = (V:ℝ)*((R.card:ℝ)*A+2*(J:ℝ)^2*∑ r ∈ R,F r) := by
+      rw [←mul_sum,sum_add_distrib,←mul_sum,sum_const,nsmul_eq_mul]
+    _ ≤ _ := by
+      apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+      apply add_le_add (mul_le_mul_of_nonneg_right hn hA) (mul_le_mul_of_nonneg_left _ (by positivity))
+      exact spacing
+  have he := factored_dispersion_energy T V c θ R S (fun r hr => (mem_Icc.mp (hR hr)).1)
+    (fun r hr s hs => ⟨(mem_Icc.mp (hS r hr hs)).1,hu r hr s hs⟩) f g hf hg
+  apply he.trans
+  calc _ ≤ (D:ℝ)*T*((V:ℝ)*(D*A+2*(J:ℝ)^2*(Y))) := mul_le_mul
+         (mul_le_mul_of_nonneg_right hn (Nat.cast_nonneg _)) hsum
+         (sum_nonneg fun r _ => sum_nonneg fun p _ => sum_nonneg fun j _ => dispersion_cost_nonneg T r p.1 j.1 p.2 j.2 θ)
+         (by positivity)
+       _ = _ := by dsimp only [A,H]; ring
+
 /-- Absolute Type II modulus average for boxes with unequal side lengths.
 U bounds the number of steps of length r across the short side. M bounds
 the length of the long progression divided by the common divisor of the
@@ -4531,37 +4725,8 @@ theorem unbalanced_typeII_average (T V c D B U M G K J Y Z : ℕ)
     let E := (Y:ℝ)*Real.sqrt (D+2*Real.sqrt (squarePairCost (Y*D^2) q Z))
     (∑ r ∈ R,∑ s ∈ S r, ‖dyadicBilinear T V (r*s) c f g θ‖)^2 ≤
       (D:ℝ)*T*V*(D*(M*J*(B:ℝ)^2+2*(U:ℝ)*M*(J*B^2)/G)+2*(J:ℝ)^2*(D*C+E*(K*H))) := by
-  dsimp only
-  let H := (M:ℝ)*G
-  let F := fun r => ∑ j ∈ Icc 1 K,dispersionFrequency θ r H j
-  let A := (M:ℝ)*J*(B:ℝ)^2+2*(U:ℝ)*M*(J*(B:ℝ)^2)/G
-  let C := 4*(K:ℝ)*H/Y+2*H+(8*(K:ℝ)+4*Z)*(1+Real.log (2*(Z:ℝ)))
-  let E := (Y:ℝ)*Real.sqrt (D+2*Real.sqrt (squarePairCost (Y*D^2) q Z))
-  let rows := fun r => ∑ p ∈ S r ×ˢ Ioc (V/2) V, ∑ j ∈ S r ×ˢ Ioc (V/2) V, dispersionCost T r p.1 j.1 p.2 j.2 θ
-  have hA : 0≤A := by dsimp only [A]; positivity
-  have hn : (R.card:ℝ)≤D := by exact_mod_cast (card_le_card hR).trans_eq (by simp)
-  have hrow (r : ℕ) (hr : r∈R) : rows r ≤ (V:ℝ)*(A+2*(J:ℝ)^2*F r) := by
-    apply (unbalanced_dispersion_row T V r B G K J (mem_Icc.mp (hR hr)).1 hG θ M (Nat.cast_nonneg _) (S r) (hS r hr)
-      (fun s hs t ht => by exact_mod_cast hcap r hr s hs t ht)
-      ((Nat.mul_le_mul_left _ (hlen r hr)).trans hK) hJ (hJS r hr)).trans
-    dsimp only [A,H,F]
-    gcongr; exact_mod_cast hlen r hr
-  have hsum : (∑ r ∈ R, rows r) ≤ (V:ℝ)*(D*A+2*(J:ℝ)^2*(D*C+E*(K*H))) := calc
-    _ ≤ ∑ r ∈ R, (V:ℝ)*(A+2*(J:ℝ)^2*F r) := sum_le_sum hrow
-    _ = (V:ℝ)*((R.card:ℝ)*A+2*(J:ℝ)^2*∑ r ∈ R,F r) := by
-      rw [←mul_sum,sum_add_distrib,←mul_sum,sum_const,nsmul_eq_mul]
-    _ ≤ _ := by
-      apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
-      apply add_le_add (mul_le_mul_of_nonneg_right hn hA) (mul_le_mul_of_nonneg_left _ (by positivity))
-      exact dispersion_frequency_average θ a q hq hcop ha D Y Z K hY hZ R hR H (by dsimp [H]; positivity)
-  have he := factored_dispersion_energy T V c θ R S (fun r hr => (mem_Icc.mp (hR hr)).1)
-    (fun r hr s hs => ⟨(mem_Icc.mp (hS r hr hs)).1,hu r hr s hs⟩) f g hf hg
-  apply he.trans
-  calc _ ≤ (D:ℝ)*T*((V:ℝ)*(D*A+2*(J:ℝ)^2*(D*C+E*(K*H)))) := mul_le_mul
-         (mul_le_mul_of_nonneg_right hn (Nat.cast_nonneg _)) hsum
-         (sum_nonneg fun r _ => sum_nonneg fun p _ => sum_nonneg fun j _ => dispersion_cost_nonneg T r p.1 j.1 p.2 j.2 θ)
-         (by positivity)
-       _ = _ := by dsimp only [A,C,E,H]; ring
+  exact unbalanced_energy_from_spacing T V c D B U M G K J θ hG R S hR hS hu hlen hcap hK hJ hJS f g hf hg _
+    (dispersion_frequency_average θ a q hq hcop ha D Y Z K hY hZ R hR _ (by positivity))
 
 /-- The dyadic modulus shells give the progression cap in the dispersion estimate. -/
 theorem dispersion_dyadic_cap (T D B M r s t : ℕ)
@@ -4588,6 +4753,148 @@ theorem dispersion_dyadic_cap (T D B M r s t : ℕ)
   have hpos := Nat.gcd_pos_of_pos_left t hs0
   rw [Nat.add_mul,one_mul]
   omega
+
+
+private theorem joint_typeII_energy_gain {L d b u m j t v : ℝ}
+    (l1 : 1 ≤ L) (d0 : 0 ≤ d) (b0 : 0 ≤ b) (u0 : 0 ≤ u) (m0 : 0 ≤ m) (j0 : 0 ≤ j)
+    (t0 : 0 ≤ t) (v0 : 0 ≤ v) (jc : j ≤ L) (slack : d*L^6 ≤ v)
+    (steps : d*u ≤ 3*v) (long : d*b^2*m ≤ 12*t) :
+    let g := L^6
+    let h := m*g
+    let k := b^2*u
+    (d*t*v*(d*(m*j*b^2+2*u*m*(j*b^2)/g)+2*j^2*(9*(d*k*h)/L^16)))*L^4 ≤
+      (32*(t*v))^2 := by
+  intro g h k
+  have l0 := zero_lt_one.trans_le l1
+  have power (i n : ℕ) (ab : i ≤ n) := pow_le_pow_right₀ l1 ab
+  have a : j*L^4 ≤ g := calc
+    _  ≤  L*L^4 := mul_le_mul_of_nonneg_right jc (by positivity)
+    _ = L^5 := by ring
+    _  ≤  _ := power 5 6 (by decide)
+  have bj : j*L^4/g ≤ 1 := (div_le_one (pow_pos l0 6)).mpr a
+  have cj : j^2*g*L^4/L^16 ≤ 1 := by
+    apply (div_le_one (pow_pos l0 _)).mpr
+    calc _  ≤  L^2*g*L^4 := by gcongr
+         _ = L^12 := by dsimp only [g]; ring
+         _  ≤  _ := power _ _ (by decide)
+  have dj := (mul_le_mul_of_nonneg_left a d0).trans slack
+  have part := mul_le_mul steps long (by positivity) (by positivity)
+  have part0 : 0 ≤ (d*u)*(d*b^2*m) := by positivity
+  have first := mul_le_mul long dj (by positivity) (by positivity)
+  have second := (mul_le_mul_of_nonneg_left bj part0).trans_eq (mul_one _)
+  have third := (mul_le_mul_of_nonneg_left cj part0).trans_eq (mul_one _)
+  have combined :
+      (d*(d*(m*j*b^2+2*u*m*(j*b^2)/g)+2*j^2*(9*(d*k*h)/L^16)))*L^4 ≤ 1024*(t*v) := calc
+    _ = (d*b^2*m)*(d*(j*L^4))+2*((d*u)*(d*b^2*m)*(j*L^4/g))+
+      18*((d*u)*(d*b^2*m)*(j^2*g*L^4/L^16)) := by dsimp only [k,h]; ring
+    _  ≤  _ := by linarith only [first,part,second,third,mul_nonneg t0 v0]
+  calc
+    _ = (d*(d*(m*j*b^2+2*u*m*(j*b^2)/g)+2*j^2*(9*(d*k*h)/L^16))*L^4)*(t*v) := by ring
+    _  ≤  (1024*(t*v))*(t*v) := mul_le_mul_of_nonneg_right combined (mul_nonneg t0 v0)
+    _ = _ := by ring
+
+set_option maxHeartbeats 1600000 in
+/-- Absolute Type II estimate for every reduced minor denominator in the
+indicated interval. Both coefficient sequences may be arbitrary on their
+dyadic supports. The two geometric conditions constrain the outer factor
+and the long progression, even when D B exceeds the short side V. -/
+theorem joint_typeII_minor_box (T V c D B L : ℕ) (l2 : 2≤L) (bp : 0<B)
+    (outer : L^48≤D) (short : D*L^6≤V) (capacity : (D*B^2)*L^58≤T)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L)
+    (R : Finset ℕ) (S : ℕ → Finset ℕ) (hR : R⊆Ioc (D/2) D)
+    (hS : ∀ r∈R,S r⊆Ioc (B/2) B) (hu : ∀ r∈R,∀ s∈S r,c.Coprime (r*s))
+    (f g : ℕ → ℂ) (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤1) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤1) :
+    (∑ r∈R,∑ s∈S r,‖dyadicBilinear T V (r*s) c f g θ‖)*(L:ℝ)^2≤32*((T:ℝ)*V) := by
+  let U := (2*V)/D+1
+  let M := (8*T)/(D*B^2)+2
+  let G := L^6
+  let K := B^2*U
+  let N := K*D^2
+  have lp : 0<L := by omega
+  have l0 : 0<(L:ℝ) := by exact_mod_cast lp
+  have l1 : 1≤(L:ℝ) := by exact_mod_cast lp
+  have dp := (pow_pos lp 48).trans_le outer
+  have dbp := Nat.mul_pos dp (pow_pos bp 2)
+  have dv := (Nat.le_mul_of_pos_right D (pow_pos lp 6)).trans short
+  have dt := (Nat.le_mul_of_pos_right (D*B^2) (pow_pos lp 58)).trans capacity
+  have up : 0<U := Nat.succ_pos _
+  have kp : 0<K := Nat.mul_pos (pow_pos bp 2) up
+  have uu : D*U≤3*V := by
+    change D*((2*V)/D+1)≤3*V
+    rw [Nat.mul_add,Nat.mul_comm D ((2*V)/D),Nat.mul_one]
+    have h := Nat.div_mul_le_self (2*V) D
+    omega
+  have vv : V≤D*U := (show V≤2*V by omega).trans (Nat.lt_mul_div_succ (2*V) dp).le
+  have mm : (D*B^2)*M≤12*T := by
+    change (D*B^2)*((8*T)/(D*B^2)+2)≤12*T
+    rw [Nat.mul_add,Nat.mul_comm (D*B^2) ((8*T)/(D*B^2))]
+    have h := Nat.div_mul_le_self (8*T) (D*B^2)
+    omega
+  have mc : L^58≤M := by
+    have h : L^58≤(8*T)/(D*B^2) := (Nat.le_div_iff_mul_le dbp).mpr (by rw [mul_comm]; exact capacity.trans (by omega))
+    dsimp only [M]; omega
+  have tt : T≤(D*B^2)*M := by
+    apply (show T≤8*T by omega).trans
+    exact (Nat.lt_mul_div_succ (8*T) dbp).le.trans (Nat.mul_le_mul_left _ (Nat.le_succ _))
+  have nSize : N≤3*(V*T) := calc
+    _ = (D*U)*(D*B^2) := by dsimp only [N,K]; ring
+    _ ≤ (3*V)*T := Nat.mul_le_mul uu dt
+    _ = _ := by ring
+  have nd : D≤N := (Nat.le_mul_of_pos_right D dp).trans (by
+    simpa only [N,pow_two] using Nat.le_mul_of_pos_left (D*D) kp)
+  have kd : K≤N := Nat.le_mul_of_pos_right K (pow_pos dp 2)
+  have bj : B≤K := (Nat.le_mul_of_pos_right B bp).trans (by
+    simpa only [K,pow_two] using Nat.le_mul_of_pos_right (B*B) up)
+  have vtm : V*T≤N*M := (Nat.mul_le_mul vv tt).trans_eq (by dsimp only [N,K]; ring)
+  let H := (M:ℝ)*(G:ℝ)
+  let Z := (M:ℝ)/(L:ℝ)^10
+  have mr : (L:ℝ)^58≤(M:ℝ) := by exact_mod_cast mc
+  have zpos : 0<Z := div_pos ((pow_pos l0 58).trans_le mr) (pow_pos l0 _)
+  have r48 : (L:ℝ)^48≤Z := (le_div_iff₀ (pow_pos l0 _)).mpr (by convert mr using 1 <;> ring)
+  have nEq : ((K:ℝ)*(D:ℝ)^2)=(N:ℝ) := by dsimp only [N]; push_cast; rfl
+  have nRight : (q:ℝ)*(L:ℝ)^48≤(K:ℝ)*(D:ℝ)^2*Z := by
+    rw [nEq,show (N:ℝ)*Z=(N:ℝ)*M/(L:ℝ)^10 from (mul_div_assoc ..).symm]
+    apply (le_div_iff₀ (pow_pos l0 _)).mpr
+    have h : (q:ℝ)*(L:ℝ)^58≤(N:ℝ)*M := by exact_mod_cast right.trans vtm
+    convert h using 1 <;> ring
+  have reg : Z*(L:ℝ)^16≤H := by
+    apply le_of_eq
+    dsimp only [Z,H,G]; push_cast; field_simp
+  have inc {y : ℕ} : Ioc (y/2) y⊆Icc 1 y := fun p hp => mem_Icc.mpr ⟨by have := (mem_Ioc.mp hp).1; omega,(mem_Ioc.mp hp).2⟩
+  have roots (i : ℕ) (hi : i∈Icc 1 N) := divs i (mem_Icc.mpr ⟨(mem_Icc.mp hi).1,(mem_Icc.mp hi).2.trans nSize⟩)
+  have bound := simultaneous_dispersion_spacing θ a q ((pow_pos lp 48).trans_le left) hc ha D K L R (hR.trans inc)
+    roots H Z (by dsimp only [H]; positivity) zpos
+  have gain := simultaneous_spacing_gain l1 (Nat.cast_nonneg D) (Nat.cast_nonneg K) (Nat.cast_nonneg L)
+    (show 0<(q:ℝ) by exact_mod_cast (pow_pos lp 48).trans_le left) zpos (show 0≤H by dsimp only [H]; positivity)
+    le_rfl logq (by exact_mod_cast outer) (by rw [nEq]; exact_mod_cast outer.trans nd)
+    (by exact_mod_cast left) r48 nRight reg
+  have freq : (∑ r∈R,∑ i∈Icc 1 K,dispersionFrequency θ r H i)≤9*((D:ℝ)*K*H)/(L:ℝ)^16 :=
+    (le_div_iff₀ (pow_pos l0 _)).mpr ((mul_le_mul_of_nonneg_right bound (pow_nonneg l0.le _)).trans gain)
+  have progression (r : ℕ) (hr : r∈R) (s : ℕ) (hs : s∈S r) (t : ℕ) (ht : t∈S r) :
+      T/(r*(s.lcm t))+1≤M*(s.gcd t) := by
+    apply dispersion_dyadic_cap T D B _ r s t (hR hr) (hS r hr hs) (hS r hr ht)
+    simpa only [Nat.mul_comm (D*B^2)] using (Nat.lt_mul_div_succ (8*T) dbp).le
+  have steps (r : ℕ) (hr : r∈R) : V/r≤U := by
+    apply le_trans _ (Nat.le_succ _)
+    apply (Nat.le_div_iff_mul_le dp).mpr
+    have hb : D≤2*r := by have := (mem_Ioc.mp (hR hr)).1; omega
+    exact (Nat.mul_le_mul_left (V/r) hb).trans ((show (V/r)*(2*r)=2*((V/r)*r) by ring).le.trans
+      (Nat.mul_le_mul_left 2 (Nat.div_mul_le_self V r)))
+  have sumBound := unbalanced_energy_from_spacing T V c D B U M G K L θ (pow_pos lp _) R S (hR.trans inc)
+    (fun r hr => (hS r hr).trans inc) hu steps progression le_rfl
+    (fun j hj => roots j (mem_Icc.mpr ⟨(mem_Icc.mp hj).1,(mem_Icc.mp hj).2.trans kd⟩))
+    (fun r hr s hs => roots s (mem_Icc.mpr ⟨(mem_Icc.mp (inc (hS r hr hs))).1,(mem_Ioc.mp (hS r hr hs)).2.trans (bj.trans kd)⟩))
+    f g hf hg _ freq
+  have pay := joint_typeII_energy_gain l1 (Nat.cast_nonneg D) (Nat.cast_nonneg B) (Nat.cast_nonneg U)
+    (Nat.cast_nonneg M) (Nat.cast_nonneg L) (Nat.cast_nonneg T) (Nat.cast_nonneg V) le_rfl
+    (by exact_mod_cast short) (by exact_mod_cast uu) (by exact_mod_cast mm)
+  apply (sq_le_sq₀ (by positivity) (by positivity)).mp
+  rw [mul_pow,←pow_mul]
+  apply (mul_le_mul_of_nonneg_right sumBound (show 0≤(L:ℝ)^4 by positivity)).trans
+  simpa only [K,H,G,Nat.cast_mul,Nat.cast_pow] using pay
+
 
 set_option maxRecDepth 4096 in
 private theorem scale_cost (L q : ℕ) (hL : 2≤L) (hlo : L^200≤2*q) (hhi : q≤2*L^200) :
@@ -5098,6 +5405,104 @@ private theorem band_exception_mass {m : ℕ} [NeZero m] (A : Finset (ZMod m)) (
       pow_le_pow_left₀ (mul_nonneg hη.le hN) (mem_filter.mp hn).2.le 2
     _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun _ _ _ => sq_nonneg _)
   exact he.trans ((PrimeFourier.band_energy A F h hf).trans (mul_le_mul_of_nonneg_left hh (sq_nonneg _)))
+
+
+/-- A congruence divisor sum on a bilinear interval. Its two endpoints
+may depend on the short variable, as in the ordered triple-prime boxes. -/
+def congruenceIntervalBlock (T V c : ℕ) (lo hi : ℕ → ℕ) (R : Finset ℕ)
+    (S : ℕ → Finset ℕ) (w : ℕ → ℕ → ℂ) (f g : ℕ → ℂ) (θ : ℝ) : ℂ :=
+  rectSum T V (fun m n => if lo n < m ∧ m≤hi n then
+    HyperbolaCorrelation.phase (θ*m*n)*(∑ r∈R,∑ s∈S r,if Nat.ModEq (r*s) (m*n) c then w r s else 0) else 0) f g
+
+private theorem signed_rect_norm (T V c : ℕ) (R : Finset ℕ) (S : ℕ → Finset ℕ)
+    (w : ℕ → ℕ → ℂ) (hw : ∀ r∈R,∀ s∈S r,‖w r s‖≤1) (a b : ℕ → ℂ) (θ W : ℝ) (wp : 0<W) :
+    ‖rectSum T V (fun m n => HyperbolaCorrelation.phase (θ*m*n)*
+      (∑ r∈R,∑ s∈S r,if Nat.ModEq (r*s) (m*n) c then w r s else 0)) a b‖ ≤
+      W^2*∑ r∈R,∑ s∈S r,‖dyadicBilinear T V (r*s) c (fun n => a n/W) (fun n => b n/W) θ‖ := by
+  have swap : rectSum T V (fun m n => HyperbolaCorrelation.phase (θ*m*n)*
+      (∑ r∈R,∑ s∈S r,if Nat.ModEq (r*s) (m*n) c then w r s else 0)) a b =
+      ∑ r∈R,∑ s∈S r,w r s*dyadicBilinear T V (r*s) c a b θ := by
+    simp only [rectSum,dyadicBilinear,mul_sum]
+    simp only [sum_comm (s:=S _) (t:=Ioc (T/2) T)]
+    rw [sum_comm (s:=R) (t:=Ioc (T/2) T)]
+    apply sum_congr rfl; intro m _
+    simp only [sum_comm (s:=S _) (t:=Ioc (V/2) V)]
+    rw [sum_comm (s:=R) (t:=Ioc (V/2) V)]
+    apply sum_congr rfl; intro n _
+    apply sum_congr rfl; intro r _
+    apply sum_congr rfl; intro s _
+    by_cases hc : Nat.ModEq (r*s) (m*n) c <;> simp [hc]; ring
+  rw [swap]
+  apply (norm_sum_le ..).trans
+  rw [mul_sum]
+  apply sum_le_sum; intro r hr
+  apply (norm_sum_le ..).trans
+  rw [mul_sum]
+  apply sum_le_sum; intro s hs
+  rw [norm_mul,dyadic_rescale T V (r*s) c a b θ wp,norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos wp]
+  exact mul_le_of_le_one_left (by positivity) (hw r hr s hs)
+
+theorem joint_typeII_interval_transform (T V c D B L : ℕ) (l2 : 2≤L) (bp : 0<B)
+    (outer : L^48≤D) (short : D*L^6≤V) (capacity : (D*B^2)*L^58≤T)
+    (θ : ℝ) (a : ℤ) (q : ℕ) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (left : L^48≤q) (right : q*L^58≤V*T) (logq : 1+Real.log (2*(q:ℝ))≤L)
+    (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L)
+    (lo hi : ℕ → ℕ) (R : Finset ℕ) (S : ℕ → Finset ℕ) (hR : R⊆Ioc (D/2) D)
+    (hS : ∀ r∈R,S r⊆Ioc (B/2) B) (hu : ∀ r∈R,∀ s∈S r,c.Coprime (r*s))
+    (w : ℕ → ℕ → ℂ) (hw : ∀ r∈R,∀ s∈S r,‖w r s‖≤1) (f g : ℕ → ℂ) (W : ℝ) (wp : 0<W)
+    (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤W) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤W) :
+    ‖congruenceIntervalBlock T V c lo hi R S w f g θ‖ ≤
+      (2+Real.log (T+1:ℕ))*(W^2*(32*((T:ℝ)*V)/(L:ℝ)^2)) := by
+  have lp : 0<(L:ℝ) := by exact_mod_cast (by omega : 0<L)
+  apply gated_rect T V _ f g lo hi _ (by positivity)
+  intro u v uf vg
+  have normDiv (z : ℂ) (h : ‖z‖≤W) : ‖z/(W:ℂ)‖≤1 := by
+    rw [norm_div,Complex.norm_real,Real.norm_eq_abs,abs_of_pos wp,div_le_one wp]
+    exact h
+  exact (signed_rect_norm T V c R S w hw u v θ W wp).trans (mul_le_mul_of_nonneg_left ((le_div_iff₀ (pow_pos lp 2)).mpr
+    (joint_typeII_minor_box T V c D B L l2 bp outer short capacity θ a q hc ha left right logq divs R S hR hS hu
+      _ _ (fun t ht => normDiv _ ((uf t).trans (hf t ht))) (fun t ht => normDiv _ ((vg t).trans (hg t ht))))) (sq_nonneg W))
+
+/-- Minor-band exceptions for each square-summable test of an entire
+signed, interval-restricted Type II box, with both modulus sums present. -/
+theorem joint_typeII_test_exceptions (T V c D B L : ℕ) (l2 : 2≤L) (bp : 0<B)
+    (outer : L^48≤D) (short : D*L^6≤V) (capacity : (D*B^2)*L^58≤T)
+    (logN : 1+Real.log (2*((T*V:ℕ):ℝ))≤L) (divs : ∀ j∈Icc 1 (3*(V*T)),j.divisors.card≤L)
+    (lo hi : ℕ → ℕ) (R : Finset ℕ) (S : ℕ → Finset ℕ) (hR : R⊆Ioc (D/2) D)
+    (hS : ∀ r∈R,S r⊆Ioc (B/2) B) (hu : ∀ r∈R,∀ s∈S r,c.Coprime (r*s))
+    (w : ℕ → ℕ → ℂ) (hw : ∀ r∈R,∀ s∈S r,‖w r s‖≤1) (f g : ℕ → ℂ) (W : ℝ) (wp : 0<W)
+    (hf : ∀ t∈Ioc (T/2) T,‖f t‖≤W) (hg : ∀ v∈Ioc (V/2) V,‖g v‖≤W)
+    (m : ℕ) [NeZero m] (h : ZMod m → ℂ) (hh : (∑ i : ZMod m,‖h i‖^2)≤(T:ℝ)*V) (η : ℝ) (ep : 0<η) :
+    let N := (T:ℝ)*V
+    let A := minorDenominatorBand m (T*V) (L^4)
+    let F := fun i : ZMod m => congruenceIntervalBlock T V c lo hi R S w f g ((i.val:ℝ)/m)
+    (((univ : Finset (ZMod m)).filter (fun n => η*N<‖PrimeFourier.band A F h n‖)).card:ℝ) ≤
+      ((2+Real.log (T+1:ℕ))*(32*W^2)/(L:ℝ)^2)^2*N/η^2 := by
+  intro N A F
+  have lp : 0<L := by omega
+  have l1 : 1≤L := lp
+  have dp := (pow_pos lp 48).trans_le outer
+  have vp := (Nat.mul_pos dp (pow_pos lp 6)).trans_le short
+  have tp := (Nat.mul_pos (Nat.mul_pos dp (pow_pos bp 2)) (pow_pos lp 58)).trans_le capacity
+  have np : 0<N := by dsimp only [N]; exact_mod_cast Nat.mul_pos tp vp
+  let gain := (2+Real.log (T+1:ℕ))*(32*W^2)/(L:ℝ)^2
+  have point (i : ZMod m) (hi' : i∈A) : ‖F i‖≤gain*N := by
+    obtain ⟨a,q,hc,left,right,near⟩ := (mem_filter.mp hi').2
+    rw [←pow_mul] at left right
+    have qp := (pow_pos lp 64).trans_le left
+    have qcap : q*L^64≤T*V := (show q*L^64≤2*q*L^64 from Nat.mul_le_mul_right _ (by omega)).trans right
+    have qN := (Nat.le_mul_of_pos_right q (pow_pos lp 64)).trans qcap
+    have logq : 1+Real.log (2*(q:ℝ))≤L := (add_le_add le_rfl (Real.log_le_log (by positivity)
+      (mul_le_mul_of_nonneg_left (by exact_mod_cast qN) (by norm_num : (0:ℝ)≤2)))).trans logN
+    have pr := joint_typeII_interval_transform T V c D B L l2 bp outer short capacity _ a q hc near
+      ((Nat.pow_le_pow_right l1 (by decide : 48≤64)).trans left)
+      ((Nat.mul_le_mul_left q (Nat.pow_le_pow_right l1 (by decide : 58≤64))).trans (qcap.trans_eq (Nat.mul_comm ..)))
+      logq divs lo hi R S hR hS hu w hw f g W wp hf hg
+    exact pr.trans_eq (by dsimp only [N,gain]; ring)
+  have counted := band_exception_mass A F h N (gain*N) η np.le ep point hh
+  apply (le_div_iff₀ (sq_pos_of_pos ep)).mpr
+  apply le_of_mul_le_mul_right (a:=N^2) _ (sq_pos_of_pos np)
+  simpa only [gain,mul_pow,mul_assoc,mul_comm,mul_left_comm] using counted
 
 set_option maxRecDepth 4096 in
 /-- Parseval on the unbalanced contribution with its original product cutoff,
@@ -8684,26 +9089,22 @@ private theorem prime_abel (f F : ℕ → ℂ) {l u : ℕ} (h : l<u) :
     ring
 
 set_option maxHeartbeats 450000 in
-private theorem prime_interval_bound (θ : ℝ) (a : ℤ) (q L X : ℕ)
-    (hq : 0<q) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
-    (hqL : q≤L) (hp : 2≤(L:ℝ)^(2/5:ℝ)) (hlog : 1≤Real.log L) (hLX : L<X) :
-    ‖∑ k ∈ (Ioc L X).filter Nat.Prime, HyperbolaCorrelation.phase (θ*k)‖ ≤
-      2*(16200*(Real.log X)^4*Vaughan.approximationEnvelope X q + 2*Real.sqrt X*Real.log X) := by
+private theorem prime_interval_of_log_prefix (f : ℕ → ℂ) {L X : ℕ} (hL : 0<L)
+    (hlog : 1≤Real.log L) (hLX : L<X) (B : ℝ)
+    (hPrefix : ∀ t∈Icc L X,‖∑ k∈Ioc 0 t,PrimeFourier.logPrime k*f k‖≤B) :
+    ‖∑ k∈(Ioc L X).filter Nat.Prime,f k‖≤2*B := by
   let u := fun t : ℕ => (Real.log (t:ℝ))⁻¹
-  let F := primePrefix θ
-  let B := 16200*(Real.log X)^4*Vaughan.approximationEnvelope X q + 2*Real.sqrt X*Real.log X
-  have hL : 0<L := hq.trans_le hqL
+  let F (t : ℕ) := ∑ k∈Ioc 0 t,PrimeFourier.logPrime k*f k
   have hL' : (0:ℝ)<L := Nat.cast_pos.mpr hL
   have hd {i j : ℕ} (hi : L ≤ i) (hij : i ≤ j) : u j≤u i :=
     inv_anti₀ (zero_lt_one.trans_le (hlog.trans (Real.log_le_log hL' (by exact_mod_cast hi))))
       (Real.log_le_log (Nat.cast_pos.mpr (hL.trans_le hi)) (by exact_mod_cast hij))
   have hu (k : ℕ) : 0≤u k := inv_nonneg.mpr (Real.log_natCast_nonneg k)
-  have hF (k : ℕ) (hk : k∈Icc L X) : ‖F k‖≤B := prime_prefix_bound θ a q L X hq hc ha hqL hp hlog
-    (mem_Icc.mp hk).1 (mem_Icc.mp hk).2
-  have hincr (k : ℕ) (hk : k∈Ioc L X) : F k-F (k-1) = PrimeFourier.logPrime k*HyperbolaCorrelation.phase (θ*k) := by
+  have hF (k : ℕ) (hk : k∈Icc L X) : ‖F k‖≤B := hPrefix k hk
+  have hincr (k : ℕ) (hk : k∈Ioc L X) : F k-F (k-1) = PrimeFourier.logPrime k*f k := by
     obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by have := (mem_Ioc.mp hk).1; omega : k≠0)
-    simp only [F,primePrefix,Nat.succ_eq_add_one,Nat.add_sub_cancel,sum_Ioc_succ_top (Nat.zero_le _),add_sub_cancel_left]
-  have he : (∑ k ∈ (Ioc L X).filter Nat.Prime, HyperbolaCorrelation.phase (θ*k)) =
+    simp only [F,Nat.succ_eq_add_one,Nat.add_sub_cancel,sum_Ioc_succ_top (Nat.zero_le _),add_sub_cancel_left]
+  have he : (∑ k ∈ (Ioc L X).filter Nat.Prime, f k) =
       ∑ k ∈ Ioc L X, (u k:ℂ)*(F k-F (k-1)) := by
     rw [sum_filter]
     apply sum_congr rfl
@@ -8741,6 +9142,15 @@ private theorem prime_interval_bound (θ : ℝ) (a : ℤ) (q L X : ℕ)
     _ = 2*u (L+1)*B := by ring
     _ ≤ 2*B := by nlinarith only [mul_le_mul_of_nonneg_right hcap hB]
 
+
+set_option maxHeartbeats 450000 in
+private theorem prime_interval_bound (θ : ℝ) (a : ℤ) (q L X : ℕ)
+    (hq : 0<q) (hc : IsCoprime a (q:ℤ)) (ha : |θ-(a:ℝ)/q|≤1/(q:ℝ)^2)
+    (hqL : q≤L) (hp : 2≤(L:ℝ)^(2/5:ℝ)) (hlog : 1≤Real.log L) (hLX : L<X) :
+    ‖∑ k ∈ (Ioc L X).filter Nat.Prime, HyperbolaCorrelation.phase (θ*k)‖ ≤
+      2*(16200*(Real.log X)^4*Vaughan.approximationEnvelope X q + 2*Real.sqrt X*Real.log X) := by
+  exact prime_interval_of_log_prefix _ (hq.trans_le hqL) hlog hLX _ (fun t ht =>
+    prime_prefix_bound θ a q L X hq hc ha hqL hp hlog (mem_Icc.mp ht).1 (mem_Icc.mp ht).2)
 
 /-- The normalized one-variable Cramér weight with the repository's inclusive cutoff. -/
 def cramer (z k : ℕ) : ℝ :=
@@ -36501,6 +36911,57 @@ private theorem triple_high_residues (Q P J j X lo hi y r s : ℕ) (pp : 0<P)
     _ ≤ ∑ _b∈range J,((Nat.log 2 X+1:ℕ):ℝ)*C := sum_le_sum she
     _ = _ := by simp only [sum_const,card_range,nsmul_eq_mul,tripleMajorCost,C,H]; ring
 
+private theorem main_on_rough_support {Q P X lo r D : ℕ} (lp : 0<lo)
+    (A B : Finset ℕ) (acap : A⊆Icc 1 Q) (bcap : B⊆Icc 1 D)
+    (rangeProd : ∀ e∈A,∀ d∈B,e*d≤Q) (rd : ∀ d∈B,roughModulus P d)
+    (sm : ∀ e∈A,∀ p,p.Prime → p∣e → p≤P) (unit : ∀ e∈A,∀ d∈B,r.Coprime (e*d))
+    (u v : ℕ → ℂ) (uc : ∀ e∈A,‖u e‖≤1) (vc : ∀ d∈B,‖v d‖≤1)
+    (S : Finset ℕ) (scap : S⊆Icc 1 X) (roughK : ∀ k∈S,∀ p∈k.primeFactors,lo<p)
+    (e : ℕ → ℂ) (normPhase : ∀ k,‖e k‖=1) (C : ℝ)
+    (bands : ∀ F : Finset ℕ,F⊆Icc 1 Q → ∀ w : ℕ → ℂ,(∀ d∈F,‖w d‖≤1) →
+      ‖∑ k∈S,e k*highResidues P F w r k‖≤C) :
+    let c := mainDensity B v
+    ‖∑ k∈S,e k*(shortResidues A u r k*(shortResidues B v r k-c))‖ ≤
+      (1+‖c‖)*C+(X:ℝ)*A.card*(Nat.log 2 X)*((harmonic D:ℝ)^2/lo) := by
+  intro c
+  have ep (i : ℕ) (hi : i∈A) := (mem_Icc.mp (acap hi)).1
+  have dp (d : ℕ) (hd : d∈B) := (mem_Icc.mp (bcap hd)).1
+  obtain ⟨F,cap,w,wc,combine⟩ := combined_high_coefficients A B ep dp rangeProd rd sm u v uc vc
+  let t (k : ℕ) := shortResidues A u r k*(shortResidues B v r k-c)
+  let a₁ (k : ℕ) := highResidues P F w r k
+  let a₂ (k : ℕ) := highResidues P A u r k
+  let loss := (A.card:ℝ)*((Nat.log 2 X:ℝ)*((harmonic D:ℝ)^2/lo))
+  have l0 : 0≤loss := by dsimp only [loss]; positivity
+  have count : (S.card:ℝ)≤X := by exact_mod_cast (by simpa only [Nat.card_Icc,Nat.add_sub_cancel] using card_le_card scap : S.card≤X)
+  have small (k : ℕ) (hk : k∈S) : ‖t k-(a₁ k-c*a₂ k)‖≤loss := by
+    obtain ⟨k1,kx⟩ := mem_Icc.mp (scap hk)
+    have rough := roughK k hk
+    have b := main_presieve_projection lp k1 rough A B ep bcap rd (fun i hi d hd => smooth_rough_coprime (dp d hd) (rd d hd) (sm i hi)) unit u v uc vc
+    dsimp only at b
+    rw [combine r k] at b
+    apply b.trans
+    dsimp only [loss]
+    gcongr
+    exact_mod_cast (CommonModel.factor_count k1).trans (Nat.log_mono_right kx)
+  have rho : ‖∑ k∈S,e k*(t k-(a₁ k-c*a₂ k))‖≤(X:ℝ)*loss := by
+    apply (norm_sum_le ..).trans
+    calc
+      _ ≤ ∑ _k∈S,loss := sum_le_sum (fun k hk => by rw [norm_mul,show ‖e k‖=1 from normPhase k,one_mul]; exact small k hk)
+      _ ≤ _ := by simpa only [sum_const,nsmul_eq_mul] using mul_le_mul_of_nonneg_right count l0
+  have m := bands F cap w wc
+  have n := bands A acap u uc
+  have lin : (∑ k∈S,e k*t k)= (∑ k∈S,e k*(t k-(a₁ k-c*a₂ k)))+
+      ((∑ k∈S,e k*a₁ k)-c*∑ k∈S,e k*a₂ k) := by
+    rw [mul_sum,←sum_sub_distrib,←sum_add_distrib]
+    apply sum_congr rfl; intro k _; ring
+  change ‖∑ k∈S,e k*t k‖≤_
+  rw [lin]
+  apply (norm_add_le ..).trans
+  have scaled : ‖c*∑ k∈S,e k*a₂ k‖≤‖c‖*C := by
+    rw [norm_mul]; exact mul_le_mul_of_nonneg_left n (norm_nonneg c)
+  apply (add_le_add rho ((norm_sub_le ..).trans (add_le_add m scaled))).trans
+  dsimp only [loss]; ring_nf <;> exact le_rfl
+
 private theorem full_triple_presieve_main {Q P J j X lo hi y r s D : ℕ} (pp : 0<P) (lp : 0<lo)
     (A B : Finset ℕ) (acap : A⊆Icc 1 Q) (bcap : B⊆Icc 1 D)
     (rangeProd : ∀ e∈A,∀ d∈B,e*d≤Q) (rd : ∀ d∈B,roughModulus P d)
@@ -36515,45 +36976,10 @@ private theorem full_triple_presieve_main {Q P J j X lo hi y r s D : ℕ} (pp : 
       (1+‖c‖)*tripleMajorCost Q P J j X s θ Y+
         (X:ℝ)*A.card*(Nat.log 2 X)*((harmonic D:ℝ)^2/lo) := by
   intro e c
-  have ep (i : ℕ) (hi : i∈A) := (mem_Icc.mp (acap hi)).1
-  have dp (d : ℕ) (hd : d∈B) := (mem_Icc.mp (bcap hd)).1
-  obtain ⟨F,cap,w,wc,combine⟩ := combined_high_coefficients A B ep dp rangeProd rd sm u v uc vc
-  let S := (Icc 1 X).filter (triple lo hi y)
-  let t (k : ℕ) := shortResidues A u r k*(shortResidues B v r k-c)
-  let a₁ (k : ℕ) := highResidues P F w r k
-  let a₂ (k : ℕ) := highResidues P A u r k
-  let loss := (A.card:ℝ)*((Nat.log 2 X:ℝ)*((harmonic D:ℝ)^2/lo))
-  have l0 : 0≤loss := by dsimp only [loss]; positivity
-  have count : (S.card:ℝ)≤X := by exact_mod_cast (by simpa only [Nat.card_Icc,Nat.add_sub_cancel] using card_filter_le (Icc 1 X) (triple lo hi y) : S.card≤X)
-  have small (k : ℕ) (hk : k∈S) : ‖t k-(a₁ k-c*a₂ k)‖≤loss := by
-    obtain ⟨hi,hkT⟩ := mem_filter.mp hk
-    obtain ⟨k1,kx⟩ := mem_Icc.mp hi
-    have rough (p : ℕ) (hp : p∈k.primeFactors) := CommonModel.triple_rough_factor hkT (Nat.prime_of_mem_primeFactors hp) (Nat.dvd_of_mem_primeFactors hp)
-    have b := main_presieve_projection lp k1 rough A B ep bcap rd (fun i hi d hd => smooth_rough_coprime (dp d hd) (rd d hd) (sm i hi)) unit u v uc vc
-    dsimp only at b
-    rw [combine r k] at b
-    apply b.trans
-    dsimp only [loss]
-    gcongr
-    exact_mod_cast (CommonModel.factor_count k1).trans (Nat.log_mono_right kx)
-  have rho : ‖∑ k∈S,e k*(t k-(a₁ k-c*a₂ k))‖≤(X:ℝ)*loss := by
-    apply (norm_sum_le ..).trans
-    calc
-      _ ≤ ∑ _k∈S,loss := sum_le_sum (fun k hk => by rw [norm_mul,show ‖e k‖=1 from OAI.Problem337.RealPhase.norm_phase _,one_mul]; exact small k hk)
-      _ ≤ _ := by simpa only [sum_const,nsmul_eq_mul] using mul_le_mul_of_nonneg_right count l0
-  have m := triple_high_residues Q P J j X lo hi y r s pp F cap w wc sp sl a θ Y yp ypc qMax room depth ycut lx
-  have n := triple_high_residues Q P J j X lo hi y r s pp A acap u uc sp sl a θ Y yp ypc qMax room depth ycut lx
-  have lin : (∑ k∈S,e k*t k)= (∑ k∈S,e k*(t k-(a₁ k-c*a₂ k)))+
-      ((∑ k∈S,e k*a₁ k)-c*∑ k∈S,e k*a₂ k) := by
-    rw [mul_sum,←sum_sub_distrib,←sum_add_distrib]
-    apply sum_congr rfl; intro k _; ring
-  change ‖∑ k∈S,e k*t k‖≤_
-  rw [lin]
-  apply (norm_add_le ..).trans
-  have scaled : ‖c*∑ k∈S,e k*a₂ k‖≤‖c‖*tripleMajorCost Q P J j X s θ Y := by
-    rw [norm_mul]; exact mul_le_mul_of_nonneg_left n (norm_nonneg c)
-  apply (add_le_add rho ((norm_sub_le ..).trans (add_le_add m scaled))).trans
-  dsimp only [loss]; ring_nf <;> exact le_rfl
+  exact main_on_rough_support lp A B acap bcap rangeProd rd sm unit u v uc vc _ (filter_subset ..)
+    (fun k hk p hp => CommonModel.triple_rough_factor (mem_filter.mp hk).2 (Nat.prime_of_mem_primeFactors hp) (Nat.dvd_of_mem_primeFactors hp))
+    e (fun _ => OAI.Problem337.RealPhase.norm_phase _) _ (fun F cap w wc =>
+      triple_high_residues Q P J j X lo hi y r s pp F cap w wc sp sl a θ Y yp ypc qMax room depth ycut lx)
 
 /-- Principal density of the actual Rosser sieve on the middle and large
 primes, with its sign and its finite level. -/
@@ -36782,6 +37208,860 @@ theorem rosser_triple_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
   change Z*x≤(x/Z)*Z^6
   calc
     _ ≤ x*Z^5 := by rw [mul_comm Z]; exact mul_le_mul_of_nonneg_left (by simpa only [pow_one] using pow_le_pow_right₀ z1 (by decide : 1≤5)) x0.le
+    _ = _ := by field_simp
+
+
+/-- Allocate descending prime factors between two modulus bounds. At step i
+the product already allocated times the square of the next prime fits in
+the product of the bounds. The prefactor a stays in the first factor. -/
+private theorem allocate_sieve_factors (l : List ℕ) (R S a b : ℕ)
+    (ar : a≤R) (bs : b≤S)
+    (room : ∀ i (hi : i<l.length),a*b*(l.take i).prod*l[i] ^2≤R*S) :
+    ∃ r s : ℕ,r*s=a*b*l.prod ∧ a∣r ∧ b∣s ∧ r≤R ∧ s≤S := by
+  induction l generalizing a b with
+  | nil => exact ⟨a,b,by simp,dvd_rfl,dvd_rfl,ar,bs⟩
+  | cons p l ih =>
+    have h : (a*p)*(b*p)≤R*S := by
+      have z := room 0 (by simp)
+      change a*b*1*p^2≤R*S at z
+      simpa [pow_two,mul_comm,mul_assoc,mul_left_comm] using z
+    have tailroom (i : ℕ) (hi : i<l.length) :
+        (a*b*p)*(l.take i).prod*l[i] ^2≤R*S := by
+      have z := room (i+1) (by simpa using hi)
+      change a*b*(p*(l.take i).prod)*l[i] ^2≤R*S at z
+      simpa [mul_assoc,mul_comm,mul_left_comm] using z
+    by_cases fits : a*p≤R
+    · obtain ⟨r,s,e,dr,ds,rc,sc⟩ := ih (a*p) b fits bs (fun i hi => by
+        simpa [mul_assoc,mul_comm,mul_left_comm] using tailroom i hi)
+      exact ⟨r,s,by simpa [mul_assoc,mul_comm,mul_left_comm] using e,(dvd_mul_right a p).trans dr,ds,rc,sc⟩
+    · have fits' : b*p≤S := by
+        by_contra no
+        exact (not_lt_of_ge h) (Nat.mul_lt_mul_of_lt_of_lt (lt_of_not_ge fits) (lt_of_not_ge no))
+      obtain ⟨r,s,e,dr,ds,rc,sc⟩ := ih a (b*p) ar fits' (fun i hi => by
+        simpa [mul_assoc,mul_comm,mul_left_comm] using tailroom i hi)
+      exact ⟨r,s,by simpa [mul_assoc,mul_comm,mul_left_comm] using e,dr,(dvd_mul_right b p).trans ds,rc,sc⟩
+
+/-- The alternating Rosser cube inequalities give a square inequality at
+every index. For the lower weights only the largest prime needs a separate
+square bound. -/
+private theorem rosser_prefix_square {D : ℕ} {s : Finset ℕ} (upper : Bool)
+    (adm : if upper then UpperRosserAdmissibleSet D s else LowerRosserAdmissibleSet D s)
+    (first : upper=false → ∀ p∈s,p^2≤D) :
+    ∀ i (hi : i<(s.sort (·≥·)).length),
+      ((s.sort (·≥·)).take i).prod*(s.sort (·≥·))[i] ^2≤D := by
+  let l := s.sort (·≥·)
+  let tested (i : ℕ) : Prop := if upper then Even i else ¬Even i
+  have cube (i : ℕ) (hi : i<l.length) (h : tested i) : (l.take i).prod*l[i] ^3<D := by
+    cases upper
+    · exact lowerRosserAdmissibleSet_iff_sorted_prefix_cube_lt.mp adm i hi h
+    · exact upperRosserAdmissibleSet_iff_sorted_prefix_cube_lt.mp adm i hi h
+  intro i hi
+  change i<l.length at hi
+  change (l.take i).prod*l[i] ^2≤D
+  by_cases h : tested i
+  · have sq : l[i] ^2≤l[i] ^3 := by
+      cases h0 : l[i] with
+      | zero => simp
+      | succ u => exact Nat.pow_le_pow_right (Nat.succ_pos _) (by decide)
+    exact (Nat.mul_le_mul_left _ sq).trans (cube i hi h).le
+  · cases i with
+    | zero =>
+      cases upper
+      · simpa [l] using first rfl _ ((Finset.mem_sort (·≥·)).mp (List.getElem_mem hi))
+      · exact (h (show Even (0:ℕ) from by decide)).elim
+    | succ j =>
+      have prev : tested j := by
+        cases upper <;> simp [tested,Nat.even_add_one] at h ⊢ <;> exact h
+      have hj : j<l.length := by omega
+      have mono : l[j+1] ≤l[j] :=
+        s.sortedGT_sort.getElem_le_getElem_iff.mpr (by omega)
+      have cut : (l.take (j+1)).prod=(l.take j).prod*l[j] := by
+        rw [←List.take_concat_get hj,List.prod_concat]
+      rw [cut]
+      calc
+        _ ≤ (l.take j).prod*l[j]*l[j] ^2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left mono 2)
+        _ = (l.take j).prod*l[j] ^3 := by ring
+        _ ≤ _ := (cube j hj prev).le
+
+/-- Every active Rosser divisor splits at prescribed modulus bounds of
+product at least the sieve level. An additional factor m stays in r,
+including when the main sieve acts at level D/m in the medium-prime sum. -/
+theorem rosser_level_factorization {M D m d R S : ℕ} (upper : Bool) (sf : Squarefree M)
+    (active : (if upper then upperRosserWeight M D d else lowerRosserWeight M D d)≠0)
+    (largest : upper=false → ∀ p∈d.primeFactors,p^2≤D)
+    (mr : m≤R) (spos : 0<S) (level : m*D≤R*S) :
+    ∃ r s : ℕ,r*s=m*d ∧ m∣r ∧ r≤R ∧ s≤S := by
+  have data : d∣M ∧ (if upper then UpperRosserAdmissible D d else LowerRosserAdmissible D d) := by
+    cases upper <;> simp only [Bool.false_eq_true,ite_false,ite_true,lowerRosserWeight,upperRosserWeight] at active ⊢ <;>
+      split at active <;> simp_all [Nat.mem_divisors]
+  have hsf := sf.squarefree_of_dvd data.1
+  let l := d.primeFactors.sort (·≥·)
+  have prod : l.prod=d := by
+    calc
+      _ = d.primeFactors.prod id := by simpa [l] using
+        (List.prod_toFinset id (Finset.sort_nodup d.primeFactors (·≥·))).symm
+      _ = d := Nat.prod_primeFactors_of_squarefree hsf
+  have bounds := rosser_prefix_square upper data.2 largest
+  obtain ⟨r,s,e,dr,_,rc,sc⟩ := allocate_sieve_factors l R S m 1 mr spos (fun i hi => by
+    simpa [l,mul_assoc] using (Nat.mul_le_mul_left m (bounds i hi)).trans level)
+  exact ⟨r,s,by simpa [prod] using e,dr,rc,sc⟩
+
+/-- The pre-sieve divisor e and the distinguished medium prime m belong
+to the same outer factor. The remaining primes have exactly the band
+and the Rosser level used by the separated Chen weight. -/
+theorem band_rosser_factorization {P W D D₁ m e d R S : ℕ} (upper : Bool)
+    (active : bandCoefficient P W (D/m) upper d≠0) (lower : upper=false → W^2≤D/m)
+    (eCap : e≤D₁) (prefactor : e*m≤R) (spos : 0<S) (level : D₁*D≤R*S) :
+    ∃ r s : ℕ,r*s=e*m*d ∧ e*m∣r ∧ r≤R ∧ s≤S := by
+  let M := bandModulus P W
+  have prime (p : ℕ) (hp : p∈primeBand P W) := (ModelDescent.band_prime hp).1
+  have pos : M≠0 := (prod_pos (fun p hp => (prime p hp).pos)).ne'
+  have sf : Squarefree M := by
+    refine Finset.squarefree_prod_of_pairwise_isCoprime (fun p hp q hq ne => ?_) (fun p hp => (prime p hp).squarefree)
+    exact Nat.coprime_iff_isRelPrime.mp ((Nat.coprime_primes (prime p hp) (prime q hq)).mpr ne)
+  have pf : M.primeFactors=primeBand P W := Nat.primeFactors_prod prime
+  apply rosser_level_factorization (M:=M) (D:=D/m) upper sf active _ prefactor spos
+  · calc
+      _ = e*((D/m)*m) := by ring
+      _ ≤ D₁*D := Nat.mul_le_mul eCap (Nat.div_mul_le_self ..)
+      _ ≤ _ := level
+  · intro hu p hp
+    subst upper
+    have data : d∣M := by
+      change lowerRosserWeight M (D/m) d≠0 at active
+      unfold lowerRosserWeight at active
+      split at active <;> simp_all [Nat.mem_divisors]
+    have h := Nat.primeFactors_mono data pos hp
+    exact (Nat.pow_le_pow_left (ModelDescent.band_prime (pf ▸ h)).2.2 2).trans (lower rfl)
+
+
+private theorem typeII_factor_lengths {m d T V L Q : ℕ}
+    (allocate : ∀ A B : ℕ,m≤A → 0<B → Q≤A*B → ∃ r s : ℕ,r*s=m*d ∧ m∣r ∧ r≤A ∧ s≤B)
+    (l2 : 2≤L) (lV : L^6≤V) (medium : m*L^6≤V)
+    (long : V≤Q*L^6) (area : 8*Q^2*L^66≤T*V) (shape : 4*Q*L^56≤V^2) :
+    ∃ r s : ℕ,r*s=m*d ∧ m∣r ∧ r*L^6≤V ∧ r*s^2*L^60≤T ∧
+      (V≤(m*d)*L^2 → L^48≤r) := by
+  let A := V/L^6
+  let B := Q/A+1
+  have lp : 0<L := by omega
+  have fp := pow_pos lp 6
+  have ap : 0<A := (Nat.le_div_iff_mul_le fp).mpr (by simpa using lV)
+  have aq : A≤Q := by
+    apply Nat.le_of_mul_le_mul_right (c:=L^6) _ fp
+    exact (Nat.div_mul_le_self ..).trans long
+  have v1 : V≤2*(A*L^6) := (Nat.lt_mul_div_succ V fp).le.trans (calc
+    _ = (A+1)*L^6 := by dsimp only [A]; ring
+    _ ≤ (2*A)*L^6 := Nat.mul_le_mul_right _ (by omega)
+    _ = _ := by ring)
+  have high : Q≤A*B := (Nat.lt_mul_div_succ Q ap).le
+  have ab : A*B≤2*Q := by
+    dsimp only [B]
+    rw [Nat.mul_add,Nat.mul_one,Nat.mul_comm A]
+    have h := Nat.div_mul_le_self Q A
+    omega
+  obtain ⟨r,s,eq,dr,ar,bs⟩ := allocate A B ((Nat.le_div_iff_mul_le fp).mpr medium) (Nat.succ_pos _) high
+  have longCap : A*(r*s^2)≤4*Q^2 := calc
+    _ ≤ A*(A*B^2) := Nat.mul_le_mul_left A (Nat.mul_le_mul ar (Nat.pow_le_pow_left bs 2))
+    _ = (A*B)^2 := by ring
+    _ ≤ (2*Q)^2 := Nat.pow_le_pow_left ab 2
+    _ = _ := by ring
+  have vp := fp.trans_le lV
+  have space : (r*s^2*L^60)*V≤T*V := calc
+    _ ≤ (r*s^2*L^60)*(2*(A*L^6)) := Nat.mul_le_mul_left _ v1
+    _ = 2*(A*(r*s^2))*L^66 := by ring
+    _ ≤ 2*(4*Q^2)*L^66 := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 longCap)
+    _ = 8*Q^2*L^66 := by ring
+    _ ≤ _ := area
+  refine ⟨r,s,eq,dr,((Nat.le_div_iff_mul_le fp).mp ar),Nat.le_of_mul_le_mul_right space vp,?_⟩
+  intro difficult
+  have sq : V^2≤(4*Q*L^8)*r := calc
+    _ ≤ (2*(A*L^6))*((r*s)*L^2) := by simpa only [pow_two,eq] using Nat.mul_le_mul v1 difficult
+    _ = (2*(A*s)*L^8)*r := by ring
+    _ ≤ (2*(2*Q)*L^8)*r := Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 ((Nat.mul_le_mul_left A bs).trans ab)))
+    _ = _ := by ring
+  have qp := ap.trans_le aq
+  apply Nat.le_of_mul_le_mul_left (c:=4*Q*L^8) _ (by positivity)
+  exact (show (4*Q*L^8)*L^48=4*Q*L^56 by ring).le.trans (shape.trans sq)
+
+/-- A single pair of bounds for every active long row. In the difficult
+range where the modulus can exceed the short length, the resulting outer
+factor is large and the progression retains power slack. -/
+theorem band_rosser_typeII_lengths {P W D D₁ m e d T V L : ℕ} (upper : Bool)
+    (active : bandCoefficient P W (D/m) upper d≠0) (lower : upper=false → W^2≤D/m)
+    (l2 : 2≤L) (lV : L^6≤V) (pre : e≤D₁) (medium : (e*m)*L^6≤V)
+    (long : V≤(D₁*D)*L^6) (area : 8*(D₁*D)^2*L^66≤T*V) (shape : 4*(D₁*D)*L^56≤V^2) :
+    ∃ r s : ℕ,r*s=e*m*d ∧ e*m∣r ∧ r*L^6≤V ∧ r*s^2*L^60≤T ∧
+      (V≤(e*m*d)*L^2 → L^48≤r) := by
+  exact typeII_factor_lengths (fun _ _ wide pos level =>
+    band_rosser_factorization upper active lower pre wide pos level) l2 lV medium long area shape
+
+
+open OAI.LargePrimeGaps DirichletCharacter
+
+private def phaseTwist {d s : ℕ} (χ : DirichletCharacter ℂ d) (ψ : DirichletCharacter ℂ s) :
+    DirichletCharacter ℂ (d*s) :=
+  changeLevel (dvd_mul_right d s) χ*changeLevel (dvd_mul_left s d) ψ
+
+private theorem phase_twist_inj {d s : ℕ} [NeZero (d*s)] (ψ : DirichletCharacter ℂ s) :
+    Function.Injective (fun χ : DirichletCharacter ℂ d => phaseTwist χ ψ) := by
+  intro χ χ' h
+  exact changeLevel_injective (dvd_mul_right d s) (mul_right_cancel h)
+
+private theorem phase_twist_conductor {d s : ℕ} (dp : 0<d) (sp : 0<s)
+    (χ : DirichletCharacter ℂ d) (ψ : DirichletCharacter ℂ s) :
+    χ.conductor ≤ (phaseTwist χ ψ).conductor*s := by
+  letI : NeZero (d*s) := ⟨(Nat.mul_pos dp sp).ne'⟩
+  letI : NeZero s := ⟨sp.ne'⟩
+  let η := phaseTwist χ ψ
+  let β := changeLevel (dvd_mul_left s d) ψ
+  have eq : η*β⁻¹=changeLevel (dvd_mul_right d s) χ := by simp [η,phaseTwist,β,mul_assoc]
+  have div := conductor_mul_dvd_lcm_conductor η β⁻¹
+  rw [eq,conductor_changeLevel,conductor_inv] at div
+  have bcond : β.conductor∣s := by rw [show β=changeLevel (dvd_mul_left s d) ψ from rfl,conductor_changeLevel]; exact ψ.conductor_dvd_level
+  have pos : 0<η.conductor := Nat.pos_of_dvd_of_pos η.conductor_dvd_level (Nat.mul_pos dp sp)
+  exact Nat.le_of_dvd (Nat.mul_pos pos sp) (div.trans (Nat.lcm_dvd (dvd_mul_right _ _)
+    (bcond.trans (dvd_mul_left s _))))
+
+private theorem high_prime_character_mean (x : ℝ) {q : ℕ} (qp : 0<q) (R : ℕ) :
+    (∑ χ∈highCharacters R q,‖primeCharacterError x χ‖)/(q.totient:ℝ) ≤
+      (∑ d∈q.divisors,(if R<d then primitiveErrorMass x d else 0))/(q.totient:ℝ)+
+      (Nat.log 2 ⌊x⌋₊:ℝ)*Real.log q := by
+  letI : NeZero q := ⟨qp.ne'⟩
+  let i (χ : DirichletCharacter ℂ q) := (⟨χ.conductor,χ.primitiveCharacter⟩ : (n : ℕ) × DirichletCharacter ℂ n)
+  let lift (v : (n : ℕ) × DirichletCharacter ℂ n) : DirichletCharacter ℂ q :=
+    if h : v.1∣q then changeLevel h v.2 else 1
+  have retract (χ : DirichletCharacter ℂ q) : lift (i χ)=χ := by
+    dsimp only [lift,i]; rw [dite_eq_left χ.conductor_dvd_level,changeLevel_primitiveCharacter]
+  have inj : Function.Injective i := fun a b h => (retract a).symm.trans ((congrArg lift h).trans (retract b))
+  let A := highCharacters R q
+  let B := (q.divisors.filter (R<·)).sigma fun d => (univ : Finset (DirichletCharacter ℂ d)).filter DirichletCharacter.IsPrimitive
+  have map : A.image i⊆B := by
+    intro v hv
+    obtain ⟨χ,hχ,rfl⟩ := mem_image.mp hv
+    exact mem_sigma.mpr ⟨mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨χ.conductor_dvd_level,qp.ne'⟩,(mem_filter.mp hχ).2⟩,
+      mem_filter.mpr ⟨mem_univ _,χ.primitiveCharacter_isPrimitive⟩⟩
+  have mass : (∑ χ∈A,‖primeCharacterError x χ.primitiveCharacter‖)≤∑ d∈q.divisors,(if R<d then primitiveErrorMass x d else 0) := calc
+    _ = ∑ v∈A.image i,‖primeCharacterError x v.2‖ := (sum_image inj.injOn).symm
+    _ ≤ ∑ v∈B,‖primeCharacterError x v.2‖ := sum_le_sum_of_subset_of_nonneg map (fun _ _ _ => norm_nonneg _)
+    _ = _ := by rw [show B=(q.divisors.filter (R<·)).sigma _ from rfl,sum_sigma,sum_filter]; rfl
+  let cost := (Nat.log 2 ⌊x⌋₊:ℝ)*Real.log q
+  have cost0 : 0≤cost := mul_nonneg (Nat.cast_nonneg _) (log_nat_nonneg _)
+  have card : A.card≤q.totient := by
+    calc _ ≤ (univ : Finset (DirichletCharacter ℂ q)).card := card_le_card (subset_univ _)
+         _ = _ := by simpa only [card_univ,Nat.card_eq_fintype_card] using card_eq_totient_of_hasEnoughRootsOfUnity ℂ q
+  have fp : 0<(q.totient:ℝ) := by exact_mod_cast Nat.totient_pos.mpr qp
+  have val : (∑ χ∈A,‖primeCharacterError x χ‖) ≤
+      (∑ d∈q.divisors,(if R<d then primitiveErrorMass x d else 0))+(q.totient:ℝ)*cost := calc
+    _ ≤ ∑ χ∈A,(‖primeCharacterError x χ.primitiveCharacter‖+cost) :=
+      sum_le_sum fun χ _ => primeCharacterError_le_primitive x qp χ
+    _ = (∑ χ∈A,‖primeCharacterError x χ.primitiveCharacter‖)+(A.card:ℝ)*cost := by simp only [sum_add_distrib,sum_const,nsmul_eq_mul]
+    _ ≤ _ := add_le_add mass (mul_le_mul_of_nonneg_right (by exact_mod_cast card) cost0)
+  apply (div_le_iff₀ fp).mpr
+  rw [add_mul,div_mul_cancel₀ _ fp.ne',mul_comm _ (q.totient:ℝ)]
+  exact val
+
+private theorem high_prime_modulus_total (X T k i j : ℕ) (hk : X+1≤2^k) :
+    let Q := 2^(i+j)
+    (∑ q∈Icc 1 Q,(∑ χ∈highCharacters (2^i) q,‖primeCharacterError (X:ℝ) χ‖)/(q.totient:ℝ)) ≤
+      ((j:ℝ)*highConductorBlockBound Q X T (2^i) k)*(harmonic Q:ℝ)^2+
+        (Q:ℝ)*(Nat.log 2 X:ℝ)*Real.log Q := by
+  intro Q
+  let R := 2^i
+  let f (d : ℕ) := if R<d then primitiveErrorMass (X:ℝ) d else 0
+  have fpos (d : ℕ) : 0≤f d := by dsimp only [f]; split <;> first | exact primitiveErrorMass_nonneg .. | rfl
+  have eq : (Icc 1 Q).filter (R<·)=Ioc R Q := by
+    ext d
+    have rp : 0<R := pow_pos (by decide : 0<2) _
+    simp only [mem_filter,mem_Icc,mem_Ioc]; omega
+  have prim : (∑ d∈Icc 1 Q,f d/(d.totient:ℝ))≤(j:ℝ)*highConductorBlockBound Q X T R k := by
+    rw [show (∑ d∈Icc 1 Q,f d/(d.totient:ℝ))=∑ d∈(Icc 1 Q).filter (R<·),primitiveErrorMass (X:ℝ) d/(d.totient:ℝ) by
+      rw [sum_filter]; apply sum_congr rfl; intro d _; dsimp only [f]; split_ifs <;> simp,eq]
+    exact high_conductor_error_le X T k i j hk
+  calc
+    _ ≤ ∑ q∈Icc 1 Q,((∑ d∈q.divisors,f d)/(q.totient:ℝ)+(Nat.log 2 X:ℝ)*Real.log q) := by
+      apply sum_le_sum; intro q hq
+      simpa only [Nat.floor_natCast] using high_prime_character_mean (X:ℝ) (mem_Icc.mp hq).1 R
+    _ = _ := sum_add_distrib
+    _ ≤ _ := by
+      apply add_le_add ((reciprocal_totient_divisor_sum_le f fpos Q).trans (mul_le_mul_of_nonneg_right prim (sq_nonneg _)))
+      calc _ ≤ ∑ _q∈Icc 1 Q,((Nat.log 2 X:ℝ)*Real.log Q) := sum_le_sum fun q hq =>
+              mul_le_mul_of_nonneg_left (log_nat_monotone (mem_Icc.mp hq).2) (Nat.cast_nonneg _)
+           _ = _ := by simp [mul_assoc]
+
+private theorem phase_twist_at {d s : ℕ} (χ : DirichletCharacter ℂ d) (ψ : DirichletCharacter ℂ s) (k : ℕ) :
+    phaseTwist χ ψ (k:ZMod (d*s))=χ (k:ZMod d)*ψ (k:ZMod s) := by
+  simp only [phaseTwist,MulChar.mul_apply,
+    B13BilateralVaughanReductionProof.DyadicMixedB4MoebiusGauss.changeLevel_nat_indicator]
+  by_cases unit : k.Coprime (d*s)
+  · simp only [ite_eq_left unit,one_mul]
+  · simp only [ite_eq_right unit,zero_mul]
+    rcases not_and_or.mp (fun h => unit (Nat.coprime_mul_iff_right.mpr h)) with bad | bad
+    · rw [MulChar.map_nonunit χ (fun good => bad ((ZMod.isUnit_iff_coprime k d).mp good)),zero_mul]
+    · rw [MulChar.map_nonunit ψ (fun good => bad ((ZMod.isUnit_iff_coprime k s).mp good)),mul_zero]
+
+/-- The high-conductor mean of the von Mangoldt sum twisted by an
+arbitrary small-modulus character, including shared prime divisors of
+the two moduli. -/
+theorem twisted_high_vaughan_mean (X T k i j Q P s : ℕ) (sp : 0<s) (hk : X+1≤2^k)
+    (cut : 2^i*s≤P) (room : Q*s≤2^(i+j)) (ψ : DirichletCharacter ℂ s) :
+    (∑ d∈Icc 1 Q,(∑ χ∈highCharacters P d,‖∑ n∈Icc 1 X,
+      χ (n:ZMod d)*ψ (n:ZMod s)*(ArithmeticFunction.vonMangoldt n:ℂ)‖)/(d.totient:ℝ)) ≤
+      (s:ℝ)^2*(((j:ℝ)*highConductorBlockBound (2^(i+j)) X T (2^i) k)*(harmonic (2^(i+j)):ℝ)^2+
+        ((2^(i+j):ℕ):ℝ)*(Nat.log 2 X:ℝ)*Real.log (2^(i+j):ℕ)) := by
+  let R := 2^i
+  let M := 2^(i+j)
+  let A (v : ℕ) := ∑ χ∈highCharacters R v,‖primeCharacterError (X:ℝ) χ‖
+  let F (v : ℕ) := A v/(v.totient:ℝ)
+  have pos (v : ℕ) : 0≤A v := sum_nonneg fun _ _ => norm_nonneg _
+  have fp (v : ℕ) : 0≤F v := div_nonneg (pos _) (Nat.cast_nonneg _)
+  have bound (d : ℕ) (dp : 0<d) :
+      (∑ χ∈highCharacters P d,‖∑ n∈Icc 1 X,χ (n:ZMod d)*ψ (n:ZMod s)*(ArithmeticFunction.vonMangoldt n:ℂ)‖)/(d.totient:ℝ) ≤
+        (s:ℝ)^2*F (d*s) := by
+    letI : NeZero (d*s) := ⟨(Nat.mul_pos dp sp).ne'⟩
+    let twist := fun χ : DirichletCharacter ℂ d => phaseTwist χ ψ
+    have high (χ : DirichletCharacter ℂ d) (hχ : χ∈highCharacters P d) : R<(twist χ).conductor := by
+      by_contra! small
+      exact (not_le_of_gt (mem_filter.mp hχ).2)
+        ((phase_twist_conductor dp sp χ ψ).trans ((Nat.mul_le_mul_right s small).trans cut))
+    have eq (χ : DirichletCharacter ℂ d) (hχ : χ∈highCharacters P d) :
+        (∑ n∈Icc 1 X,χ (n:ZMod d)*ψ (n:ZMod s)*(ArithmeticFunction.vonMangoldt n:ℂ))=primeCharacterError (X:ℝ) (twist χ) := by
+      have ne : twist χ≠1 := by
+        intro he
+        have h := high χ hχ
+        rw [he,conductor_one] at h
+        exact (not_lt_of_ge (one_le_pow₀ (by decide : 1≤2))).elim h
+      rw [primeCharacterError,ite_eq_right ne,sub_zero,primeCharacterPrefix,Nat.floor_natCast,
+        show Ioc 0 X=Icc 1 X by ext n; simp; omega]
+      exact sum_congr rfl (fun n _ => by rw [show twist χ=phaseTwist χ ψ from rfl,phase_twist_at])
+    have numer : (∑ χ∈highCharacters P d,‖∑ n∈Icc 1 X,χ (n:ZMod d)*ψ (n:ZMod s)*(ArithmeticFunction.vonMangoldt n:ℂ)‖)≤A (d*s) := calc
+      _ = ∑ χ∈(highCharacters P d).image twist,‖primeCharacterError (X:ℝ) χ‖ := by
+        rw [sum_image (phase_twist_inj ψ).injOn]
+        exact sum_congr rfl (fun χ hχ => congrArg _ (eq χ hχ))
+      _ ≤ _ := sum_le_sum_of_subset_of_nonneg (image_subset_iff.mpr (fun χ hχ => mem_filter.mpr ⟨mem_univ _,high χ hχ⟩)) (fun _ _ _ => norm_nonneg _)
+    have cd : (d*s).totient≤d.totient*s^2 := calc
+      _ ≤ (d.gcd s).totient*(d*s).totient := Nat.le_mul_of_pos_left _ (Nat.totient_pos.mpr (Nat.gcd_pos_of_pos_left _ dp))
+      _ = _ := Nat.totient_gcd_mul_totient_mul d s
+      _ ≤ d.totient*s*s := Nat.mul_le_mul (Nat.mul_le_mul_left _ s.totient_le) (Nat.gcd_le_right _ sp)
+      _ = _ := by ring
+    have tp : 0<(d.totient:ℝ) := by exact_mod_cast Nat.totient_pos.mpr dp
+    have vp : 0<((d*s).totient:ℝ) := by exact_mod_cast Nat.totient_pos.mpr (Nat.mul_pos dp sp)
+    apply (div_le_div_of_nonneg_right numer tp.le).trans
+    change A (d*s)/_≤(s:ℝ)^2*(A (d*s)/_)
+    rw [←mul_div_assoc,div_le_div_iff₀ tp vp]
+    calc _ ≤ A (d*s)*((d.totient:ℝ)*(s:ℝ)^2) := mul_le_mul_of_nonneg_left (by exact_mod_cast cd) (pos _)
+         _ = _ := by ring
+  let I := Icc 1 Q
+  have sub : I.image (fun d => d*s)⊆Icc 1 M := image_subset_iff.mpr fun d hd =>
+    mem_Icc.mpr ⟨Nat.mul_pos (mem_Icc.mp hd).1 sp,(Nat.mul_le_mul_right _ (mem_Icc.mp hd).2).trans room⟩
+  calc
+    _ ≤ ∑ d∈I,(s:ℝ)^2*F (d*s) := sum_le_sum fun d hd => bound d (mem_Icc.mp hd).1
+    _ = (s:ℝ)^2*∑ v∈I.image (fun d => d*s),F v := by
+      rw [sum_image (fun _ _ _ _ e => Nat.eq_of_mul_eq_mul_right sp e),mul_sum]
+    _ ≤ (s:ℝ)^2*∑ v∈Icc 1 M,F v := mul_le_mul_of_nonneg_left (sum_le_sum_of_subset_of_nonneg sub (fun v _ _ => fp v)) (sq_nonneg _)
+    _ ≤ _ := mul_le_mul_of_nonneg_left (high_prime_modulus_total X T k i j hk) (sq_nonneg _)
+
+
+private theorem high_block_prefix_mono {x X : ℕ} (hx : x≤X) (Q T R k : ℕ) :
+    highConductorBlockBound Q x T R k≤highConductorBlockBound Q X T R k := by
+  have hl := log_nat_monotone (Nat.succ_le_succ hx)
+  have hq := log_nat_nonneg Q
+  have hh := (conductorHarmonicBound_pos Q).le
+  have S : vaughanShortBound Q x T≤vaughanShortBound Q X T := by
+    unfold vaughanShortBound
+    dsimp only
+    gcongr
+  unfold highConductorBlockBound
+  have lx := log_nat_nonneg (x+1)
+  have v : (x:ℝ)≤X := by exact_mod_cast hx
+  gcongr
+
+/-- The finite Vaughan estimate with a freely chosen conductor saving Y.
+The logarithmic exponent in the underlying uniform estimate is chosen
+separately at each scale. -/
+private theorem high_block_at_gain {Q X T R k : ℕ} {Y : ℝ}
+    (x2 : 2≤X) (l1 : 1<Real.log (X:ℝ)) (large : (Real.log (X:ℝ))^10<Y)
+    (qx : Q≤X) (room : (Q:ℝ)*Y≤Real.sqrt X) (yr : Y≤R)
+    (ks : (k:ℝ)≤6*Real.log X) (ts : (T:ℝ)≤(X:ℝ)^(1/16:ℝ))
+    (tl : (X:ℝ)^(1/32:ℝ)≤Real.sqrt (T+1:ℕ)) (ys : Y≤(X:ℝ)^(1/32:ℝ)) :
+    highConductorBlockBound Q X T R k≤8000*(X:ℝ)*(Real.log X)^7/Y := by
+  let l := Real.log (X:ℝ)
+  let u := Real.logb l Y
+  have lp := zero_lt_one.trans l1
+  have yp := (pow_pos lp 10).trans large
+  have repr : l^u=Y := Real.rpow_logb lp l1.ne' yp
+  have big : (10:ℝ)<u := by
+    apply (Real.rpow_lt_rpow_left_iff l1).mp
+    rw [repr,show (10:ℝ)=(10:ℕ) by norm_num,Real.rpow_natCast]
+    exact large
+  let a := u-10
+  have plus : a+10=u := by dsimp only [a]; ring
+  have neg : -a-10 = -u := by dsimp only [a]; ring
+  have qr : (Q:ℝ)≤4*(X:ℝ)^(1/2:ℝ)*l^(-a-10) := by
+    rw [neg,Real.rpow_neg lp.le,repr,←div_eq_mul_inv,le_div_iff₀ yp,←Real.sqrt_eq_rpow]
+    exact room.trans (by linarith only [Real.sqrt_nonneg (X:ℝ)])
+  have hh := highConductorBlockBound_log_le (A:=a) (by dsimp only [a]; linarith) x2 l1.le qx qr
+    (by change l^(a+10)≤_; rw [plus,repr]; exact yr) ks ts tl
+    (by change l^(a+10)≤_; rw [plus,repr]; exact ys)
+  apply hh.trans_eq
+  change 8000*(X:ℝ)*l^(-a-3)=_
+  rw [show -a-3=(7:ℝ)-u by dsimp only [a]; ring,Real.rpow_sub lp,repr,
+    show (7:ℝ)=(7:ℕ) by norm_num,Real.rpow_natCast]
+  ring
+
+/-- Cost of lifting a short character twist and summing the high primitive
+conductors up to the total level. -/
+def primeVaughanCost (s X T k i j : ℕ) : ℝ :=
+  let M := 2^(i+j)
+  (s:ℝ)^2*(((j:ℝ)*highConductorBlockBound M X T (2^i) k)*(harmonic M:ℝ)^2+
+    (M:ℝ)*(Nat.log 2 X:ℝ)*Real.log M)
+
+private theorem prime_vaughan_mono {t X : ℕ} (tx : t≤X) (s T k i j : ℕ) :
+    primeVaughanCost s t T k i j≤primeVaughanCost s X T k i j := by
+  unfold primeVaughanCost
+  dsimp only
+  have non := log_nat_nonneg (2^(i+j))
+  have high := high_block_prefix_mono tx (2^(i+j)) T (2^i) k
+  have depth : ((Nat.log 2 t:ℕ):ℝ)≤Nat.log 2 X := by exact_mod_cast Nat.log_mono_right tx
+  gcongr
+
+private theorem prime_high_weighted {X T k i j Q P s : ℕ} (sp : 0<s) (hk : X+1≤2^k)
+    (cut : 2^i*s≤P) (room : Q*s≤2^(i+j)) (ψ : DirichletCharacter ℂ s)
+    (B : Finset ℕ) (cap : B⊆Icc 1 Q) (u : ℕ → ℂ) (uc : ∀ d∈B,‖u d‖≤1) (r : ℕ) :
+    ‖∑ n∈Icc 1 X,(ArithmeticFunction.vonMangoldt n:ℂ)*(ψ (n:ZMod s)*highResidues P B u r n)‖ ≤
+      primeVaughanCost s X T k i j := by
+  let f (d : ℕ) (χ : DirichletCharacter ℂ d) :=
+    ∑ n∈Icc 1 X,χ (n:ZMod d)*ψ (n:ZMod s)*(ArithmeticFunction.vonMangoldt n:ℂ)
+  have eq : (∑ n∈Icc 1 X,(ArithmeticFunction.vonMangoldt n:ℂ)*(ψ (n:ZMod s)*highResidues P B u r n)) =
+      ∑ d∈B,u d*(d.totient:ℂ)⁻¹*∑ χ∈highCharacters P d,χ ((r:ZMod d)⁻¹)*f d χ := by
+    simp only [highResidues,residueProjection,f,mul_sum]
+    rw [sum_comm]
+    apply sum_congr rfl; intro d _
+    rw [sum_comm]
+    apply sum_congr rfl; intro χ _
+    apply sum_congr rfl; intro n _; ring
+  rw [eq]
+  apply (norm_sum_le ..).trans
+  apply le_trans _ (twisted_high_vaughan_mean X T k i j Q P s sp hk cut room ψ)
+  apply le_trans _ (sum_le_sum_of_subset_of_nonneg cap (fun _ _ _ => div_nonneg (sum_nonneg fun _ _ => norm_nonneg _) (Nat.cast_nonneg _)))
+  apply sum_le_sum; intro d hd
+  simp only [norm_mul,norm_inv,Complex.norm_natCast]
+  rw [div_eq_inv_mul]
+  apply mul_le_mul _ _ (norm_nonneg _) (by positivity)
+  · exact mul_le_of_le_one_left (by positivity) (uc d hd)
+  · exact (norm_sum_le ..).trans (sum_le_sum (fun χ _ => by
+      rw [norm_mul]; exact mul_le_of_le_one_left (norm_nonneg _) (χ.norm_le_one _)))
+
+private theorem logarithmic_prime_gap {X t : ℕ} (tx : t≤X) (F : ℕ → ℂ) (A : ℝ) (fc : ∀ n,‖F n‖≤A) :
+    ‖∑ n∈Ioc 0 t,PrimeFourier.logPrime n*F n‖ ≤
+      ‖∑ n∈Icc 1 t,(ArithmeticFunction.vonMangoldt n:ℂ)*F n‖+A*(Chebyshev.psi X-Chebyshev.theta X) := by
+  let lambdaWeight (n : ℕ) := (ArithmeticFunction.vonMangoldt n:ℂ)
+  let J := Ioc 0 t
+  have eq (n : ℕ) : ‖PrimeFourier.logPrime n*F n-lambdaWeight n*F n‖≤
+      A*(if ¬n.Prime then ArithmeticFunction.vonMangoldt n else 0) := by
+    by_cases pr : n.Prime
+    · simp [PrimeFourier.logPrime,lambdaWeight,pr,ArithmeticFunction.vonMangoldt_apply_prime]
+    · simp only [PrimeFourier.logPrime,pr,ite_false,lambdaWeight,zero_mul,zero_sub,norm_neg,norm_mul,
+        Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg,not_false_eq_true,ite_true]
+      rw [mul_comm A]; exact mul_le_mul_of_nonneg_left (fc n) ArithmeticFunction.vonMangoldt_nonneg
+  have rem : (∑ n∈J,(if ¬n.Prime then ArithmeticFunction.vonMangoldt n else 0))≤Chebyshev.psi X-Chebyshev.theta X := by
+    rw [←sum_filter,Chebyshev.psi_sub_theta_eq_sum_not_prime,Nat.floor_natCast]
+    exact sum_le_sum_of_subset_of_nonneg (filter_subset_filter _ (Ioc_subset_Ioc_right tx)) (fun _ _ _ => ArithmeticFunction.vonMangoldt_nonneg)
+  have diff : ‖(∑ n∈J,PrimeFourier.logPrime n*F n)-∑ n∈J,lambdaWeight n*F n‖≤A*(Chebyshev.psi X-Chebyshev.theta X) := by
+    rw [←sum_sub_distrib]
+    apply (norm_sum_le ..).trans
+    exact (sum_le_sum (fun n _ => eq n)).trans ((mul_sum ..).symm.le.trans
+      (mul_le_mul_of_nonneg_left rem ((norm_nonneg _).trans (fc 0))))
+  have norm := norm_sub_norm_le (∑ n∈J,PrimeFourier.logPrime n*F n) (∑ n∈J,lambdaWeight n*F n)
+  rw [show Icc 1 t=J by ext n; simp [J]; omega]
+  linarith only [norm,diff]
+
+private theorem high_residues_height {P Q : ℕ} (B : Finset ℕ) (cap : B⊆Icc 1 Q)
+    (u : ℕ → ℂ) (uc : ∀ d∈B,‖u d‖≤1) (r n : ℕ) : ‖highResidues P B u r n‖≤Q := by
+  apply (norm_sum_le ..).trans
+  calc _ ≤ ∑ _d∈B,(1:ℝ) := sum_le_sum fun d hd => by
+         rw [norm_mul]; exact (mul_le_of_le_one_left (norm_nonneg _) (uc d hd)).trans
+           (projection_norm_le_one (mem_Icc.mp (cap hd)).1 _ r n)
+       _ ≤ _ := by simpa using (show (B.card:ℝ)≤Q by exact_mod_cast (card_le_card cap).trans_eq (by simp))
+
+/-- Prime-indicator prefixes after projecting both the short twist and the
+high-conductor part of the signed divisor sum. -/
+private theorem prime_high_interval {X l t T k i j Q P s : ℕ} (lp : 0<l) (ll : 1≤Real.log l)
+    (tx : t≤X) (sp : 0<s) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j))
+    (ψ : DirichletCharacter ℂ s) (B : Finset ℕ) (cap : B⊆Icc 1 Q) (u : ℕ → ℂ)
+    (uc : ∀ d∈B,‖u d‖≤1) (r : ℕ) :
+    ‖∑ n∈(Ioc l t).filter Nat.Prime,ψ (n:ZMod s)*highResidues P B u r n‖ ≤
+      2*(primeVaughanCost s X T k i j+(Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X)) := by
+  let F (n : ℕ) := ψ (n:ZMod s)*highResidues P B u r n
+  have hF (n : ℕ) : ‖F n‖≤Q := by
+    rw [show F n=_ from rfl,norm_mul]
+    exact (mul_le_of_le_one_left (norm_nonneg _) (ψ.norm_le_one _)).trans (high_residues_height B cap u uc r n)
+  have hPrefix (v : ℕ) (vx : v≤X) : ‖∑ n∈Ioc 0 v,PrimeFourier.logPrime n*F n‖≤
+      primeVaughanCost s X T k i j+(Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X) :=
+    (logarithmic_prime_gap vx F _ hF).trans (add_le_add
+      ((prime_high_weighted sp ((Nat.succ_le_succ vx).trans hk) cut room ψ B cap u uc r).trans (prime_vaughan_mono vx s T k i j)) le_rfl)
+  by_cases lt : l<t
+  · exact SwitchedArcs.prime_interval_of_log_prefix F lp ll lt _ fun v hv => hPrefix v ((mem_Icc.mp hv).2.trans tx)
+  · rw [Ioc_eq_empty_of_le (le_of_not_gt lt),filter_empty,sum_empty,norm_zero]
+    have z := (norm_nonneg _).trans (hPrefix 0 (Nat.zero_le _))
+    linarith only [z]
+
+
+private def primeMajorCost (s X T k i j Q : ℕ) (θ : ℝ) :=
+  (s:ℝ)*((1+2*Real.pi*|θ| *X)*(2*(primeVaughanCost s X T k i j+
+    (Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))))
+
+private theorem prime_high_arc {X l T k i j Q P s : ℕ} (lp : 0<l) (ll : 1≤Real.log l)
+    (sp : 0<s) (sl : s≤l) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j))
+    (B : Finset ℕ) (cap : B⊆Icc 1 Q) (u : ℕ → ℂ) (uc : ∀ d∈B,‖u d‖≤1) (r : ℕ) (a : ℤ) (θ : ℝ) :
+    ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*highResidues P B u r n‖ ≤
+      primeMajorCost s X T k i j Q θ := by
+  letI : NeZero s := ⟨sp.ne'⟩
+  let S := (Ioc l X).filter Nat.Prime
+  let C := 2*(primeVaughanCost s X T k i j+(Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))
+  let e (n : ℕ) := OAI.Problem337.RealPhase.phase (θ*n)
+  let z (x : ZMod s) := OAI.Problem337.RealPhase.phase (((a:ℝ)/s)*x.val)
+  let g (n : ℕ) := e n*highResidues P B u r n
+  have eq (n : ℕ) : OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*highResidues P B u r n=z (n:ZMod s)*g n := by
+    rw [add_mul,OAI.Problem337.RealPhase.phase_add,ConductorArcs.phase_period a sp n]
+    simp only [z,g,e,ZMod.val_natCast,mul_assoc]
+    rfl
+  have cpos : 0≤C := (norm_nonneg _).trans (prime_high_interval lp ll (le_refl X) sp hk cut room (1:DirichletCharacter ℂ s) B cap u uc r)
+  simp_rw [eq]
+  refine ConductorArcs.periodic_weight_sum S g ?_ z (fun _ => (OAI.Problem337.RealPhase.norm_phase _).le)
+    (mul_nonneg (by positivity) cpos) ?_
+  · intro n hn
+    obtain ⟨iv,pr⟩ := mem_filter.mp hn
+    exact pr.coprime_iff_not_dvd.mpr fun dv => (not_le_of_gt (sl.trans_lt (mem_Ioc.mp iv).1)) (Nat.le_of_dvd sp dv)
+  · intro ψ
+    let f (n : ℕ) := ψ (n:ZMod s)*highResidues P B u r n
+    let w (n : ℕ) := if n∈S then f n else 0
+    have filt {t : ℕ} (tx : t≤X) : (range (t+1)).filter (·∈S)=(Ioc l t).filter Nat.Prime := by
+      ext n; simp only [S,mem_range,mem_filter,mem_Ioc]
+      constructor
+      · rintro ⟨nt,⟨ln,_⟩,pr⟩; exact ⟨⟨ln,by omega⟩,pr⟩
+      · rintro ⟨⟨ln,nt⟩,pr⟩; exact ⟨by omega,⟨ln,nt.trans tx⟩,pr⟩
+    have pref (t : ℕ) (tx : t≤X) : ‖∑ n∈range (t+1),w n‖≤C := by
+      dsimp only [w]
+      rw [←sum_filter,filt tx]
+      exact prime_high_interval lp ll tx sp hk cut room ψ B cap u uc r
+    have h := ConductorArcs.phase_partial_sums θ w pref
+    have sw : (∑ n∈S,ψ (n:ZMod s)*g n)=∑ n∈range (X+1),e n*w n := by
+      dsimp only [w]
+      simp only [mul_ite,mul_zero,←sum_filter,filt le_rfl]
+      exact sum_congr rfl (fun n _ => by dsimp only [f,g]; ring)
+    rw [sw]; exact h
+
+/-- Rational major arcs for the genuine prime indicator against a
+pre-sieve polynomial and a rough main polynomial, for all signs of their
+coefficients. Both polynomials are evaluated at the same shifted residue. -/
+theorem prime_presieve_major_arc {X l T k i j Q P s D r : ℕ} (lp : 0<l) (ll : 1≤Real.log l)
+    (sp : 0<s) (sl : s≤l) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j))
+    (A B : Finset ℕ) (acap : A⊆Icc 1 Q) (bcap : B⊆Icc 1 D)
+    (rangeProd : ∀ e∈A,∀ d∈B,e*d≤Q) (rd : ∀ d∈B,roughModulus P d)
+    (sm : ∀ e∈A,∀ p,p.Prime → p∣e → p≤P) (unit : ∀ e∈A,∀ d∈B,r.Coprime (e*d))
+    (u v : ℕ → ℂ) (uc : ∀ e∈A,‖u e‖≤1) (vc : ∀ d∈B,‖v d‖≤1) (a : ℤ) (θ : ℝ) :
+    let c := mainDensity B v
+    ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+      (shortResidues A u r n*(shortResidues B v r n-c))‖ ≤
+      (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*A.card*(Nat.log 2 X)*((harmonic D:ℝ)^2/l) := by
+  intro c
+  apply main_on_rough_support lp A B acap bcap rangeProd rd sm unit u v uc vc
+  · intro n hn; have h := mem_Ioc.mp (mem_filter.mp hn).1; exact mem_Icc.mpr ⟨by omega,h.2⟩
+  · intro n hn p pf
+    obtain ⟨iv,hp⟩ := mem_filter.mp hn
+    rw [hp.primeFactors,mem_singleton] at pf
+    exact pf ▸ (mem_Ioc.mp iv).1
+  · exact fun _ => OAI.Problem337.RealPhase.norm_phase _
+  · exact fun F cap w wc => prime_high_arc lp ll sp sl hk cut room F cap w wc r a θ
+
+
+private theorem negative_two_moduli (Q : ℕ) :
+    ∃ r : ℕ,∀ d∈Icc 1 Q,Nat.Coprime 2 d → r.Coprime d ∧ ∀ n : ℕ,Nat.ModEq d r n ↔ d∣n+2 := by
+  let r := 2*Q.factorial-2
+  have eq : r+2=2*Q.factorial := by dsimp only [r]; have := Nat.factorial_pos Q; omega
+  refine ⟨r,?_⟩; intro d hd odd
+  have dv := Nat.dvd_factorial (mem_Icc.mp hd).1 (mem_Icc.mp hd).2
+  have z : d∣r+2 := eq ▸ dvd_mul_of_dvd_right dv 2
+  have rc : Nat.ModEq d (r+2) 0 := Nat.modEq_zero_iff_dvd.mpr z
+  constructor
+  · have gd := Nat.gcd_dvd_right r d
+    have even : r.gcd d∣2 := (Nat.dvd_add_right (Nat.gcd_dvd_left r d)).mp (gd.trans z)
+    have g := Nat.dvd_gcd even gd
+    rw [show Nat.gcd 2 d=1 from odd] at g
+    exact Nat.dvd_one.mp g
+  · intro n
+    exact ⟨fun h => Nat.modEq_zero_iff_dvd.mp ((h.symm.add_right 2).trans rc),
+      fun h => (rc.trans (Nat.modEq_zero_iff_dvd.mpr h).symm).add_right_cancel' 2⟩
+
+private theorem positive_shift_weight {r n : ℕ} (A : Finset ℕ) (u : ℕ → ℝ)
+    (rows : ∀ d∈A,Nat.ModEq d r n ↔ d∣n+2) :
+    shortResidues A (fun d => (u d:ℂ)) r n=(progressionWeight A u (n+2):ℂ) := by
+  rw [shortResidues,progressionWeight,Complex.ofReal_sum]
+  apply sum_congr rfl; intro d hd
+  by_cases yes : Nat.ModEq d r n
+  · simp only [shiftedResidue,ite_eq_left yes,ite_eq_left ((rows d hd).mp yes),mul_one]
+  · simp only [shiftedResidue,ite_eq_right yes,ite_eq_right (fun dv => yes ((rows d hd).mpr dv)),mul_zero,Complex.ofReal_zero]
+
+/-- Rationally twisted primes with the true positive shift n+2 in both
+arithmetic sieves. The Rosser sign and the pre-sieve sign are independent. -/
+theorem rosser_prime_major_with_presieve {X l T k i j Q P s D D₁ W : ℕ} (p2 : 2≤P) (l2 : 2≤l) (ll : 1≤Real.log l)
+    (level : P^500≤D₁) (dp : 0<D) (total : D₁*D≤Q) (pre main : Bool)
+    (sp : 0<s) (sl : s≤l) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j)) (a : ℤ) (θ : ℝ) :
+    let c := bandRosserDensity P W D main
+    ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+      ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-c))‖ ≤
+      (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l) := by
+  intro c
+  obtain ⟨A,capA,sm,u,uc,eq⟩ := beta_flag_polynomial p2 level pre
+  let E := A.filter (Nat.Coprime 2)
+  let B := bandRows P W D
+  let v := fun d => (bandCoefficient P W D main d:ℂ)
+  let w := fun d => (u d:ℂ)
+  obtain ⟨bc,rd⟩ := band_rows_data P W D
+  have ep := (pow_pos (by omega : 0<P) 500).trans_le level
+  have ec : E⊆Icc 1 D₁ := (filter_subset ..).trans capA
+  have eqc : E⊆Icc 1 Q := fun d hd => mem_Icc.mpr ⟨(mem_Icc.mp (ec hd)).1,(mem_Icc.mp (ec hd)).2.trans
+    ((Nat.le_mul_of_pos_right D₁ dp).trans total)⟩
+  have bqc : B⊆Icc 1 Q := fun d hd => mem_Icc.mpr ⟨(mem_Icc.mp (bc hd)).1,(mem_Icc.mp (bc hd)).2.trans
+    ((Nat.le_mul_of_pos_left D ep).trans total)⟩
+  obtain ⟨r,minus⟩ := negative_two_moduli Q
+  have odd (d : ℕ) (hd : d∈B) : Nat.Coprime 2 d := by
+    apply Nat.prime_two.coprime_iff_not_dvd.mpr; intro dv
+    exact (not_lt_of_ge p2) (rd d hd 2 (Nat.mem_primeFactors.mpr ⟨Nat.prime_two,dv,Nat.one_le_iff_ne_zero.mp (mem_Icc.mp (bc hd)).1⟩))
+  have plus (n : ℕ) (hn : n∈(Ioc l X).filter Nat.Prime) :
+      shortResidues E w r n=(betaFlag P D₁ (n+2) pre:ℂ) := by
+    have mask := positive_shift_weight (r:=r) (n:=n) E u (fun d hd => (minus d (eqc hd) (mem_filter.mp hd).2).2 n)
+    rw [mask,eq]
+    apply congrArg (fun z : ℝ => (z:ℂ))
+    apply sum_subset (filter_subset ..)
+    intro d hd out
+    have bad : ¬ Nat.Coprime 2 d := fun h => out (mem_filter.mpr ⟨hd,h⟩)
+    have two : 2∣d := by simpa only [Nat.prime_two.coprime_iff_not_dvd,not_not] using bad
+    have off : ¬ d∣n+2 := by
+      intro dv
+      have divn := (Nat.dvd_add_left (dvd_refl 2)).mp (two.trans dv)
+      have ne : n≠2 := by have h := (mem_Ioc.mp (mem_filter.mp hn).1).1; omega
+      exact ne ((Nat.prime_dvd_prime_iff_eq Nat.prime_two (mem_filter.mp hn).2).mp divn).symm
+    simp only [ite_eq_right off]
+  have band (n : ℕ) : shortResidues B v r n=(bandRosser P W D (n+2) main:ℂ) := by
+    rw [band_rosser_polynomial]
+    exact positive_shift_weight B _ (fun d hd => (minus d (bqc hd) (odd d hd)).2 n)
+  have t := prime_presieve_major_arc (P:=P) (r:=r) (T:=T) (by omega : 0<l) ll sp sl hk cut room E B eqc bc
+    (fun e he d hd => (Nat.mul_le_mul (mem_Icc.mp (ec he)).2 (mem_Icc.mp (bc hd)).2).trans total)
+    rd (fun e he => sm e (mem_filter.mp he).1) (fun e he d hd => Nat.coprime_mul_iff_right.mpr
+      ⟨(minus e (eqc he) (mem_filter.mp he).2).1,(minus d (bqc hd) (odd d hd)).1⟩)
+    w v (fun e he => by simpa only [w,Complex.norm_real,Real.norm_eq_abs] using uc e (mem_filter.mp he).1)
+    (fun d _ => by simpa only [v,Complex.norm_real,Real.norm_eq_abs] using band_coefficient_bound P W D main d) a θ
+  have count : (E.card:ℝ)≤D₁ := by exact_mod_cast (by simpa using card_le_card ec : E.card≤D₁)
+  dsimp only at t
+  rw [sum_congr rfl (fun n hn => by rw [plus n hn,band n])] at t
+  apply t.trans
+  change (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*E.card*(Nat.log 2 X)*((harmonic D:ℝ)^2/l)≤_
+  gcongr
+
+
+private theorem prime_major_log_cost {X D₁ D l Q P W s T i j k : ℕ} {Z θ : ℝ} (main : Bool)
+    (x2 : 2≤X) (lx : 1<Real.log (X:ℝ)) (one : 1≤Z) (lp : 0<l)
+    (dx : D≤X) (qM : Q≤2^(i+j)) (mx : 2^(i+j)≤X) (smax : (s:ℝ)≤Z) (dis : |θ| *X≤Z)
+    (ks : (k:ℝ)≤3*Real.log X) (js : (j:ℝ)≤3*Real.log X)
+    (large : (Real.log (X:ℝ))^10<Z^8) (rate : Z^8≤(X:ℝ)^(1/32:ℝ)) (rad : Z^8≤(2^i:ℕ))
+    (room : ((2^(i+j):ℕ):ℝ)*Z^8≤Real.sqrt X)
+    (tmax : (T:ℝ)≤(X:ℝ)^(1/16:ℝ)) (tmin : (X:ℝ)^(1/32:ℝ)≤Real.sqrt (T+1:ℕ))
+    (ratio : (D₁:ℝ)*Z^4≤l) :
+    ((1+‖bandRosserDensity P W D main‖)*primeMajorCost s X T k i j Q θ+
+      (X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l))*Z^4 ≤
+        1100000*(1+2*Real.pi)*(Real.log X)^12*X := by
+  let M := 2^(i+j)
+  let L := Real.log (X:ℝ)
+  have l1 : 1≤L := lx.le
+  have l0 := zero_lt_one.trans_le l1
+  have zp := zero_lt_one.trans_le one
+  have x1 : 1≤(X:ℝ) := by exact_mod_cast (by omega : 1≤X)
+  have harm (n : ℕ) (nx : n≤X) : (harmonic n:ℝ)≤2*L :=
+    (harmonic_le_one_add_log n).trans (by linarith only [log_nat_monotone nx,l1])
+  have radp := pow_pos zp 8
+  have v := high_block_at_gain (R:=2^i) x2 lx large mx room rad (ks.trans (by linarith only [l0])) tmax tmin rate
+  have mv : (M:ℝ)*Z^8≤X := room.trans (Real.sqrt_le_self_iff.mpr (Or.inr x1))
+  have log2 := CommonModel.log_two_count l1
+  change (Nat.log 2 X:ℝ)≤2*L at log2
+  have vaughan : primeVaughanCost s X T k i j * Z^8≤(s:ℝ)^2*(100000*X*L^10) := by
+    unfold primeVaughanCost
+    dsimp only
+    rw [mul_assoc,add_mul]
+    apply mul_le_mul_of_nonneg_left _ (sq_nonneg _)
+    have mainpart : ((j:ℝ)*highConductorBlockBound M X T (2^i) k)*(harmonic M:ℝ)^2*Z^8 ≤ 96000*X*L^10 := calc
+      _ ≤ ((3*L)*(8000*X*L^7/Z^8))*(2*L)^2*Z^8 := by
+        apply mul_le_mul_of_nonneg_right _ radp.le
+        apply mul_le_mul (mul_le_mul js v (highConductorBlockBound_nonneg ..) (by positivity))
+          (pow_le_pow_left₀ (DivisorSquareMean.real_harmonic_nonneg _) (harm M mx) 2) (sq_nonneg _) (by positivity)
+      _ = _ := by field_simp; ring
+    have rest : ((M:ℝ)*(Nat.log 2 X)*Real.log M)*Z^8≤2*X*L^2 := calc
+      _ = ((M:ℝ)*Z^8)*((Nat.log 2 X)*Real.log M) := by ring
+      _ ≤ (X:ℝ)*((2*L)*L) := mul_le_mul mv (mul_le_mul log2 (log_nat_monotone mx) (log_nat_nonneg _) (by positivity))
+        (mul_nonneg (Nat.cast_nonneg _) (log_nat_nonneg _)) (Nat.cast_nonneg _)
+      _ = _ := by ring
+    have le := mul_le_mul_of_nonneg_left (pow_le_pow_right₀ l1 (by decide : 2≤10)) (Nat.cast_nonneg (α:=ℝ) X)
+    linarith only [mainpart,rest,le,show 0≤(X:ℝ)*L^10 by positivity]
+  have factor : 1+‖bandRosserDensity P W D main‖≤5*L^2 := by
+    have v := (rosser_density_abs P W D main).trans (pow_le_pow_left₀ (DivisorSquareMean.real_harmonic_nonneg _) (harm D dx) 2)
+    nlinarith only [v,one_le_pow₀ l1 (n:=2)]
+  have gap : ((Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))*Z^8≤2*X*L := calc
+    _ ≤ ((Q:ℝ)*Z^8)*(2*Real.sqrt X*L) := by
+      rw [mul_right_comm (Q:ℝ) _ (Z^8)]
+      exact mul_le_mul_of_nonneg_left (Chebyshev.psi_sub_theta_le x1) (by positivity)
+    _ ≤ Real.sqrt X*(2*Real.sqrt X*L) :=
+      mul_le_mul_of_nonneg_right ((mul_le_mul_of_nonneg_right (by exact_mod_cast qM) radp.le).trans room) (by positivity)
+    _ = _ := by nlinarith only [congrArg (fun y : ℝ => y*L) (Real.sq_sqrt (Nat.cast_nonneg X))]
+  have simple : 2*X*L≤Z^2*(2*X*L^10) := calc
+    _ ≤ 2*X*L^10 := mul_le_mul_of_nonneg_left (by simpa only [pow_one] using pow_le_pow_right₀ l1 (by decide : 1≤10)) (by positivity)
+    _ ≤ _ := le_mul_of_one_le_left (by positivity) (one_le_pow₀ one)
+  have inside :
+      2*(primeVaughanCost s X T k i j+(Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))*Z^6 ≤ 200004*X*L^10 := by
+    apply le_of_mul_le_mul_right (a:=Z^2) _ (pow_pos zp 2)
+    have big := vaughan.trans (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (Nat.cast_nonneg _) smax 2) (by positivity))
+    linarith only [big,gap.trans simple]
+  have ramp : 1+2*Real.pi*|θ| *X≤(1+2*Real.pi)*Z := by
+    linarith only [mul_le_mul_of_nonneg_left dis (show 0≤2*Real.pi by positivity),one]
+  let C := 2*(primeVaughanCost s X T k i j+(Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))
+  have c0 : 0≤C := by
+    have qCost : 0≤primeVaughanCost s X T k i j := by
+      unfold primeVaughanCost
+      have a := highConductorBlockBound_nonneg M X T (2^i) k
+      have b := log_nat_nonneg M
+      change 0≤(s:ℝ)^2*(((j:ℝ)*highConductorBlockBound M X T (2^i) k)*(harmonic M:ℝ)^2+(M:ℝ)*(Nat.log 2 X)*Real.log M)
+      positivity
+    have gap0 := Chebyshev.theta_le_psi (X:ℝ)
+    dsimp only [C]; exact mul_nonneg (by norm_num) (add_nonneg qCost (mul_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr gap0)))
+  have core : (1+‖bandRosserDensity P W D main‖)*primeMajorCost s X T k i j Q θ*Z^4≤1000020*(1+2*Real.pi)*L^12*X := calc
+    _ ≤ (5*L^2)*(Z*(((1+2*Real.pi)*Z)*C))*Z^4 := by
+      dsimp only [primeMajorCost]
+      apply mul_le_mul_of_nonneg_right _ (by positivity)
+      apply mul_le_mul factor _ (mul_nonneg (Nat.cast_nonneg _) (mul_nonneg (by positivity) c0)) (by positivity)
+      exact mul_le_mul smax (mul_le_mul_of_nonneg_right ramp c0) (mul_nonneg (by positivity) c0) zp.le
+    _ = (5*L^2)*(1+2*Real.pi)*(C*Z^6) := by ring
+    _ ≤ (5*L^2)*(1+2*Real.pi)*(200004*X*L^10) := mul_le_mul_of_nonneg_left inside (by positivity)
+    _ = _ := by ring
+  have err : ((X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l))*Z^4≤8*L^3*X := calc
+    _ = ((D₁:ℝ)*Z^4/l)*((X:ℝ)*(Nat.log 2 X)*(harmonic D:ℝ)^2) := by ring
+    _ ≤ 1*((X:ℝ)*(2*L)*(2*L)^2) := mul_le_mul ((div_le_one (by exact_mod_cast lp)).mpr ratio)
+      (mul_le_mul (mul_le_mul_of_nonneg_left log2 (Nat.cast_nonneg _)) (pow_le_pow_left₀ (DivisorSquareMean.real_harmonic_nonneg _) (harm D dx) 2)
+        (sq_nonneg _) (by positivity)) (by positivity) (by norm_num)
+    _ = _ := by ring
+  rw [add_mul]
+  have extra : L^3*(X:ℝ)≤L^12*(X:ℝ) := mul_le_mul_of_nonneg_right (pow_le_pow_right₀ l1 (by decide)) (Nat.cast_nonneg _)
+  linarith only [core,err,extra,show 0≤(2*Real.pi)*(L^12*(X:ℝ)) by positivity,show 0≤L^12*(X:ℝ) by positivity]
+
+
+private theorem dyadic_twist_levels {Q P s : ℕ} {Y : ℝ} (sp : 0<s) (sP : s≤P) (pQ : P≤Q)
+    (ys : 2*Y*s≤P) :
+    ∃ i j : ℕ,2^i*s≤P ∧ Q*s≤2^(i+j) ∧ 2^(i+j)≤2*(Q*s) ∧ Y≤(2^i:ℕ) ∧ j≤Nat.log 2 (Q*s)+1 := by
+  let i := Nat.log 2 (P/s)
+  let k := Nat.log 2 (Q*s)+1
+  have pp := sp.trans_le sP
+  have qp := pp.trans_le pQ
+  have prod := Nat.mul_pos qp sp
+  have leI : i≤k := (Nat.log_mono_right (b:=2) ((Nat.div_le_self P s).trans (pQ.trans (Nat.le_mul_of_pos_right Q sp)))).trans (Nat.le_succ _)
+  have hi : 2^i*s≤P := (Nat.le_div_iff_mul_le sp).mp (Nat.pow_log_le_self 2 (Nat.div_pos sP sp).ne')
+  have ki : i+(k-i)=k := Nat.add_sub_of_le leI
+  have low : Y≤(2^i:ℕ) := by
+    have t := Nat.lt_pow_succ_log_self (by decide : 1<2) (P/s)
+    have u : P/s+1≤2*2^i := by rw [pow_succ] at t; dsimp only [i]; omega
+    have pr : P≤(2*2^i)*s := (Nat.lt_mul_div_succ P sp).le.trans (by
+      rw [mul_comm s]; exact Nat.mul_le_mul_right _ u)
+    have zz : 2*(Y*(s:ℝ))≤2*(((2^i:ℕ):ℝ)*(s:ℝ)) := by
+      have h : (P:ℝ)≤(2*((2^i:ℕ):ℝ))*(s:ℝ) := by exact_mod_cast pr
+      linarith only [ys,h]
+    exact le_of_mul_le_mul_right (a:=(s:ℝ)) (by linarith only [zz]) (by exact_mod_cast sp)
+  refine ⟨i,k-i,hi,?_,?_,low,Nat.sub_le ..⟩
+  · rw [ki]; exact (Nat.lt_pow_succ_log_self (by decide : 1<2) _).le
+  · rw [ki]; dsimp only [k]; rw [pow_succ,mul_comm]; exact Nat.mul_le_mul_left 2 (Nat.pow_log_le_self 2 prod.ne')
+
+/-- Power-saving main-sieve removal for the genuine shifted prime
+indicator, for all rational major denominators and displacements in the
+stated power range. -/
+theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, ∀ P D₁ D W l s : ℕ,
+      2≤P → (X:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(X:ℝ)^(1/100:ℝ) → 0<D →
+      ((D₁*D:ℕ):ℝ)≤(X:ℝ)^(1/2-12*μ) → (X:ℝ)^(1/20:ℝ)≤l →
+      0<s → (s:ℝ)≤(X:ℝ)^μ → ∀ (pre main : Bool) (a : ℤ) (θ : ℝ), |θ| *X≤(X:ℝ)^μ →
+      ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+        ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-bandRosserDensity P W D main))‖ ≤
+          (X:ℝ)^(1-μ) := by
+  have castT := tendsto_natCast_atTop_atTop (R:=ℝ)
+  filter_upwards [((tendsto_rpow_atTop mp).comp castT).eventually_ge_atTop 2,
+    (Real.tendsto_log_atTop.comp castT).eventually_ge_atTop 2,
+    ((tendsto_rpow_atTop (by norm_num : (0:ℝ)<1/20)).comp castT).eventually_ge_atTop (Real.exp 1),
+    CommonModel.logs_below_power 10 (by norm_num : (0:ℝ)<2) mp,
+    CommonModel.logs_below_power 12 (by positivity : 0<1100000*(1+2*Real.pi)) mp,eventually_ge_atTop (2:ℕ)] with X z2 lx expL lnSmall buy x2
+  intro P D₁ D W l s p2 big lev preMax dp total lc sp smax pre main a θ tn
+  let x := (X:ℝ)
+  let Z := x^μ
+  let L := Real.log x
+  let Q := D₁*D
+  let T := ⌊x^(1/16:ℝ)⌋₊
+  let k := Nat.log 2 X+1
+  change 2≤Z at z2
+  change 2≤L at lx
+  have z1 : 1≤Z := by linarith
+  have z0 := zero_lt_one.trans_le z1
+  have x1 : 1≤x := by change (1:ℝ)≤(X:ℝ); exact_mod_cast (by omega : 1≤X)
+  have x0 := zero_lt_one.trans_le x1
+  have l0 : 0<L := by linarith
+  have powEq (b : ℕ) : Z^b=x^(μ*(b:ℝ)) := (Real.rpow_mul_natCast x0.le μ b).symm
+  have mn (b c : ℕ) (bc : b≤c) := pow_le_pow_right₀ z1 bc
+  have zp : Z^10≤P := by rw [powEq]; simpa only [Nat.cast_ofNat,mul_comm μ] using big
+  have range : Z^8≤x^(1/32:ℝ) := by
+    rw [powEq]; exact Real.rpow_le_rpow_of_exponent_le x1 (by norm_num; linarith only [ms])
+  have sl : s≤l := by exact_mod_cast smax.trans ((Real.rpow_le_rpow_of_exponent_le x1 (by linarith only [ms] : μ≤1/20)).trans lc)
+  have ll : 1≤Real.log l := (Real.le_log_iff_exp_le (by exact_mod_cast sp.trans_le sl)).mpr (expL.trans lc)
+  have l2 : 2≤l := by exact_mod_cast z2.trans ((Real.rpow_le_rpow_of_exponent_le x1 (by linarith only [ms] : μ≤1/20)).trans lc)
+  have spP : s≤P := by exact_mod_cast smax.trans ((by simpa only [pow_one] using mn 1 10 (by decide) : Z≤Z^10).trans zp)
+  have pD : P≤D₁ := (by simpa only [pow_one] using Nat.pow_le_pow_right (by omega : 1≤P) (by decide : 1≤500) : P≤P^500).trans lev
+  have pQ := pD.trans (Nat.le_mul_of_pos_right D₁ dp)
+  have ysp : 2*Z^8*(s:ℝ)≤P := calc
+    _ ≤ Z*Z^8*Z := mul_le_mul (mul_le_mul_of_nonneg_right z2 (by positivity)) smax (Nat.cast_nonneg _) (by positivity)
+    _ = Z^10 := by ring
+    _ ≤ _ := zp
+  obtain ⟨i,j,rad,maxQ,twice,yp,jk⟩ := dyadic_twist_levels sp spP pQ ysp
+  let M := 2^(i+j)
+  have room : (M:ℝ)*Z^8≤Real.sqrt X := calc
+    _ ≤ (2*((Q:ℝ)*s))*Z^8 := mul_le_mul_of_nonneg_right (by exact_mod_cast twice) (by positivity)
+    _ ≤ (Z*(x^(1/2-12*μ)*Z))*Z^8 := by
+      gcongr
+    _ = x^((1/2-12*μ)+μ*10) := by
+      rw [show (Z*(x^(1/2-12*μ)*Z))*Z^8=x^(1/2-12*μ)*Z^10 by ring,powEq,←Real.rpow_add x0]; norm_num
+    _ ≤ _ := by rw [Real.sqrt_eq_rpow]; exact Real.rpow_le_rpow_of_exponent_le x1 (by linarith only [mp])
+  have qs : Q≤M := (Nat.le_mul_of_pos_right Q sp).trans maxQ
+  have mx : M≤X := by exact_mod_cast (le_mul_of_one_le_right (Nat.cast_nonneg (α:=ℝ) M) (one_le_pow₀ z1 (n:=8))).trans (room.trans (Real.sqrt_le_self_iff.mpr (Or.inr x1)))
+  have dx := ((Nat.le_mul_of_pos_left D ((by omega : 0<P).trans_le pD)).trans qs).trans mx
+  have dd := CommonModel.log_two_count (X:=X) (by linarith only [lx] : 1≤L)
+  change (Nat.log 2 X:ℝ)≤2*L at dd
+  have kCap : (k:ℝ)≤3*L := by dsimp only [k]; push_cast; linarith only [dd,lx]
+  have jCap := jk.trans (Nat.add_le_add_right (Nat.log_mono_right (maxQ.trans mx)) 1)
+  have tl : x^(1/32:ℝ)≤Real.sqrt (T+1:ℕ) := by
+    apply (Real.le_sqrt (Real.rpow_nonneg x0.le _) (Nat.cast_nonneg _)).mpr
+    rw [←Real.rpow_mul_natCast x0.le,show (1/32:ℝ)*(2:ℕ)=1/16 by norm_num,Nat.cast_add,Nat.cast_one]
+    exact (Nat.lt_floor_add_one _).le
+  have zlarge : L^10<Z^8 := by
+    have le : Z≤Z^8 := by simpa only [pow_one] using mn 1 8 (by decide)
+    linarith only [lnSmall,le,show 0<L^10 from pow_pos l0 _]
+  have ratio : (D₁:ℝ)*Z^4≤l := calc
+    _ ≤ x^(1/100:ℝ)*Z^4 := mul_le_mul_of_nonneg_right preMax (by positivity)
+    _ = x^(1/100+μ*4) := by rw [powEq,←Real.rpow_add x0]; norm_num
+    _ ≤ _ := (Real.rpow_le_rpow_of_exponent_le x1 (by linarith only [ms] : 1/100+μ*4≤1/20)).trans lc
+  have meas := rosser_prime_major_with_presieve (X:=X) (W:=W) (Q:=Q) (T:=T) p2 l2 ll lev dp le_rfl pre main sp sl
+    (Nat.lt_pow_succ_log_self (by decide : 1<2) X) rad maxQ a θ
+  have paid := prime_major_log_cost (P:=P) (W:=W) (D:=D) (k:=k) (T:=T) main x2 (by linarith only [lx] : 1<L) z1 (by omega : 0<l)
+    dx qs mx smax tn kCap ((by exact_mod_cast jCap : (j:ℝ)≤k).trans kCap)
+    zlarge range yp room (Nat.floor_le (Real.rpow_nonneg x0.le _)) tl ratio
+  apply meas.trans
+  apply le_of_mul_le_mul_right (a:=Z^4) _ (pow_pos z0 _)
+  apply (paid.trans (mul_le_mul_of_nonneg_right buy (Nat.cast_nonneg X))).trans
+  change Z*x≤x^(1-μ)*Z^4
+  rw [Real.rpow_sub x0,Real.rpow_one]
+  change Z*x≤x/Z*Z^4
+  calc
+    _ ≤ x*Z^3 := by rw [mul_comm Z]; exact mul_le_mul_of_nonneg_left (by simpa only [pow_one] using mn 1 3 (by decide)) x0.le
     _ = _ := by field_simp
 
 end
