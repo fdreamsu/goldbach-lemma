@@ -7390,66 +7390,6 @@ private theorem log_cutoff (k T : ℕ) :
     rw [←Real.rpow_mul hMpos.le,show (1/20:ℝ)*(9/20)=9/400 by norm_num] at hpow
     exact hsmall.trans hpow
 
-/-- At the actual first sifting cutoff, the combined rational-arc error for
-polylogarithmically many modes and every bounded convolution test is smaller
-than any prescribed multiple of the raw model's lower-bound scale. -/
-theorem small_arc_model_margin (k : ℕ) (η : ℝ) (hη : 0<η) :
-    ∀ᶠ X : ℕ in atTop, let M := X+2
-      let z := FareyBrun.cut M 10
-      let ℓ := Real.log (M:ℝ)
-      ∀ L y : ℕ, z≤L → z≤y →
-      ∀ (m : ℕ) [NeZero m] (S : Finset (ZMod m)) (d : ZMod m → ℕ) [∀ b, NeZero (d b)]
-      (u : (b : ZMod m) → ZMod (d b) → ℂ) (θ : ZMod m → ℝ) (α β : ℝ),
-      (S.card:ℝ)≤ℓ^k → |α|+|β|≤ℓ^k →
-      (∀ b ∈ S, (d b:ℝ)≤ℓ^k ∧ |θ b| *X≤ℓ^k ∧ unitPairTest (u b)) →
-      ∀ h : ZMod m → ℂ, (∀ j, ‖h j‖≤ℓ^k) → ∀ a : ZMod m,
-        ‖PrimeFourier.band S (fun b => arcResidual (u b) α β z y L X (θ b)) h a‖ ≤ η*X/ℓ^4 := by
-  let A := 5*k+6
-  obtain ⟨C,hC,T,hT,ht⟩ := signed_arc_convolution A (by dsimp [A]; omega)
-  have hM := (tendsto_natCast_atTop_atTop (R:=ℝ)).comp (tendsto_add_atTop_nat 2)
-  filter_upwards [log_cutoff k T,(Real.tendsto_log_atTop.comp hM).eventually_ge_atTop (6*C*20^A/η),
-    eventually_ge_atTop (2:ℕ)] with X hcut hlarge hX
-  let M := X+2
-  let z := FareyBrun.cut M 10
-  let ℓ := Real.log (M:ℝ)
-  obtain ⟨hz,hℓ,hlz,hsmall⟩ := hcut
-  change T≤z at hz
-  change 1≤ℓ at hℓ
-  change ℓ≤20*Real.log (z:ℝ) at hlz
-  change ℓ^k≤(z:ℝ)^(9/20:ℝ) at hsmall
-  change 6*C*20^A/η ≤ ℓ at hlarge
-  have hℓpos : 0<ℓ := by linarith
-  have hlog : 0<Real.log (z:ℝ) := by linarith
-  have hz1 : (1:ℝ)≤z := by exact_mod_cast (show 1≤z by omega)
-  have h₁ : ℓ^k≤(z:ℝ) := hsmall.trans (by
-    simpa only [Real.rpow_one] using (Real.rpow_le_rpow_of_exponent_le hz1 (by norm_num : (9/20:ℝ)≤1)))
-  have hH : 1+(harmonic M:ℝ)≤3*ℓ := by have h := harmonic_le_one_add_log M; change _ ≤ 1+ℓ at h; linarith
-  have hm : (M:ℝ)≤2*(X:ℝ) := by exact_mod_cast (show M≤2*X by dsimp [M]; omega)
-  dsimp only
-  intro L y hL hy m _ S d _ u θ α β hS hab hf h hh a
-  have hd (b : ZMod m) (hb : b ∈ S) : d b ≤ min z ⌊(z:ℝ)^(9/20:ℝ)⌋₊ :=
-    le_min (by exact_mod_cast (hf b hb).1.trans h₁) (Nat.le_floor ((hf b hb).1.trans hsmall))
-  have he := ht z L X z y hz hL hy hy m S d u θ α β (ℓ^k) (one_le_pow₀ hℓ) hS hab
-    (fun b hb => ⟨hd b hb,hf b hb⟩) h hh a
-  refine he.trans ?_
-  change C*(ℓ^k)^5*(M:ℝ)*(1+(harmonic M:ℝ))/(Real.log (z:ℝ))^A ≤ η*X/ℓ^4
-  have hden : ℓ^A≤20^A*(Real.log (z:ℝ))^A := (pow_le_pow_left₀ hℓpos.le hlz A).trans_eq (mul_pow ..)
-  have hrec : ((Real.log (z:ℝ))^A)⁻¹ ≤ (20:ℝ)^A/ℓ^A := by
-    rw [←one_div,div_le_div_iff₀ (pow_pos hlog _) (pow_pos hℓpos _),one_mul]
-    exact hden
-  have hpow : ℓ^A = (ℓ^k)^5*ℓ^6 := by rw [show A=k*5+6 by dsimp [A]; omega,pow_add,pow_mul]
-  have hnum := mul_le_mul (mul_le_mul_of_nonneg_left hm (by positivity : 0≤C*(ℓ^k)^5)) hH
-    (by have := OAI.Problem337.DivisorSquareMean.real_harmonic_nonneg M; positivity) (by positivity)
-  calc
-    _ ≤ (C*(ℓ^k)^5*(2*(X:ℝ))*(3*ℓ))*((20:ℝ)^A/ℓ^A) := by
-      rw [div_eq_mul_inv]
-      exact mul_le_mul hnum hrec (by positivity) (by positivity)
-    _ = (6*C*20^A/ℓ)*X/ℓ^4 := by rw [hpow]; field_simp [hℓpos.ne']; ring
-    _ ≤ _ := by
-      apply div_le_div_of_nonneg_right _ (by positivity)
-      apply mul_le_mul_of_nonneg_right _ (Nat.cast_nonneg X)
-      exact (div_le_iff₀ hℓpos).mpr (by linarith only [(div_le_iff₀ hη).mp hlarge])
-
 private def crtClass (s d a b : ℕ) : ℕ :=
   if h : s.Coprime d then (Nat.chineseRemainder h a b).val else 0
 
@@ -8584,102 +8524,6 @@ theorem rosser_major_convolution (σ κ : ℝ) (hσ₀ : 0≤σ) (hσ : σ<1/2) 
     _ ≤ η*((X:ℝ)/ℓ^4) := mul_le_mul_of_nonneg_right hsmall (by positivity)
     _ = _ := by ring
 
-/-- For the cubic target and the original cutoff exponents, the reduced-arc
-error of the complete finite sieve uses at most one quarter of the positive
-two-form model convolution. The sieve level may approach any fixed exponent
-below one half. -/
-theorem rosser_major_model_quarter (τ ρ : ℝ) (hτ : 0≤τ) (hhalf : τ<1/2) (hρ : 0<ρ) (k : ℕ) :
-    ∃ U₀ : ℕ, 0<U₀ ∧ ∀ U : ℕ, U₀≤U → ∀ᶠ N : ℕ in atTop,
-      let M := N+2
-      let L := N/2
-      let z := FareyBrun.cut M 10
-      let y := ⌊(M:ℝ)^(8/25:ℝ)⌋₊
-      let W := FareyBrun.cut M 6
-      let D := ⌊(L:ℝ)^τ⌋₊
-      let ℓ := Real.log (M:ℝ)
-      let model := fun v => (ρ/ℓ^2)*RoughModel.modelWeight N (FareyBrun.cut N U) v
-      ∀ (m : ℕ) [NeZero m] (S : Finset (ZMod m)) (d : ZMod m → ℕ) [∀ b, NeZero (d b)]
-        (u : (b : ZMod m) → ZMod (d b) → ℂ) (θ : ZMod m → ℝ),
-      (S.card:ℝ)≤ℓ^k → (∀ b ∈ S,(d b:ℝ)≤ℓ^k ∧ |θ b| *N≤ℓ^k ∧ unitPairTest (u b)) →
-      ∀ h : ZMod m → ℂ, (∀ v, ‖h v‖≤ℓ^k) → ∀ v : ZMod m,
-      ∀ n : ℕ, 5*N≤4*n → 4*n≤7*N → Nat.mod n 6=4 → Compatible n →
-        4*‖PrimeFourier.band S (fun b => weightedArcResidual (u b) (rosserChenWeight N z y W D)
-          (primePrincipal z y D (d b)) (upperPrincipal W D (d b)) z y L N (θ b)) h v‖ ≤
-          convolution (restrictCubes 7 model) (restrictCubes 13 model) n := by
-  let σ := (τ+1/2)/2
-  have hσ : σ<1/2 := by dsimp [σ]; linarith
-  have hτσ : τ<σ := by dsimp [σ]; linarith
-  obtain ⟨U₀,hU₀,c,hc,hmodel⟩ := ChenSieve.raw_model_square_margin ρ hρ k
-  obtain ⟨T,ht⟩ := rosser_major_convolution σ (1/20) (hτ.trans hτσ.le) hσ (by norm_num)
-    (k+1) (c/16) (by positivity)
-  refine ⟨U₀,hU₀,?_⟩
-  intro U hU
-  have hup : Tendsto (fun n : ℕ => n/2) atTop atTop := tendsto_atTop.mpr (fun b =>
-    (eventually_ge_atTop (2*b)).mono (fun n hn => by omega))
-  have hℓ := (Real.tendsto_log_atTop.comp ((tendsto_natCast_atTop_atTop (R:=ℝ)).comp hup)).eventually_ge_atTop (2^k)
-  have hpow := (tendsto_rpow_atTop (by norm_num : (0:ℝ)<1/20)).comp
-    ((tendsto_natCast_atTop_atTop (R:=ℝ)).comp (tendsto_add_atTop_nat 2))
-  filter_upwards [hmodel U hU,hup.eventually (eventually_ge_atTop (max T 4)), hℓ,
-    hup.eventually (logs_below_power (k+1) (by norm_num : (0:ℝ)<1) (sub_pos.mpr hτσ)),
-    hpow.eventually_ge_atTop 2] with N hmod hL hlog hg hpow
-  let M := N+2
-  let L := N/2
-  let l := Real.log (L:ℝ)
-  let ℓ := Real.log (M:ℝ)
-  let z := FareyBrun.cut M 10
-  let y := ⌊(M:ℝ)^(8/25:ℝ)⌋₊
-  let W := FareyBrun.cut M 6
-  let D := ⌊(L:ℝ)^τ⌋₊
-  change max T 4≤L at hL
-  change 2^k≤l at hlog
-  change 1*l^(k+1)≤(L:ℝ)^(σ-τ) at hg
-  change 2≤(M:ℝ)^(1/20:ℝ) at hpow
-  rw [one_mul] at hg
-  have hLN : L≤N := Nat.div_le_self ..
-  have hm : (1:ℝ)≤M := by exact_mod_cast (show 1≤M by dsimp [M]; omega)
-  have hm' := zero_lt_one.trans_le hm
-  have hL' : (0:ℝ)<L := by exact_mod_cast (show 0<L by omega)
-  have hl : 1≤l := (one_le_pow₀ (by norm_num : (1:ℝ)≤2) (n:=k)).trans hlog
-  have hℓp : 0<ℓ := Real.log_pos (by exact_mod_cast (show 1<M by dsimp [M]; omega))
-  have hML : (M:ℝ)≤(L:ℝ)^2 := by
-    have h₁ : M≤2*L+3 := by dsimp [M,L]; omega
-    have h₂ := Nat.mul_le_mul_right L (show 4≤L by omega)
-    exact_mod_cast (show M≤L^2 by rw [sq]; omega)
-  have hlcomp : ℓ≤2*l := (Real.log_le_log hm' hML).trans_eq (by rw [Real.log_pow]; rfl)
-  have hheight : ℓ^k≤l^(k+1) := calc
-    _ ≤ (2*l)^k := pow_le_pow_left₀ hℓp.le hlcomp k
-    _ ≤ _ := by rw [mul_pow,pow_succ,mul_comm]; exact mul_le_mul_of_nonneg_left hlog (by positivity)
-  have hcut : (M:ℝ)^(1/20:ℝ)≤z := by
-    have he : (M:ℝ)^(1/10:ℝ)=((M:ℝ)^(1/20:ℝ))^2 := by rw [←Real.rpow_mul_natCast hm'.le]; norm_num
-    have hf := Nat.lt_floor_add_one ((M:ℝ)^(1/10:ℝ))
-    change (M:ℝ)^(1/20:ℝ)≤(⌊(M:ℝ)^(1/10:ℝ)⌋₊:ℝ)
-    nlinarith only [hpow,hf,he,sq_nonneg ((M:ℝ)^(1/20:ℝ)-2)]
-  have hz : 2≤z := by exact_mod_cast hpow.trans hcut
-  have hzy : z≤y := Nat.floor_mono (Real.rpow_le_rpow_of_exponent_le hm (by norm_num : (1/10:ℝ)≤8/25))
-  have hyL : y≤L := by
-    have hsq : Real.sqrt (M:ℝ)≤L := (Real.sqrt_le_left hL'.le).mpr hML
-    have hy' : (y:ℝ)≤(M:ℝ)^(8/25:ℝ) := Nat.floor_le (by positivity)
-    rw [Real.sqrt_eq_rpow] at hsq
-    exact_mod_cast hy'.trans ((Real.rpow_le_rpow_of_exponent_le hm (by norm_num : (8/25:ℝ)≤1/2)).trans hsq)
-  dsimp only
-  intro m _ S d _ u θ hS hb h hh v n hn₁ hn₂ hn₆ hnloc
-  have hd (b : ZMod m) (hmemb : b∈S) : d b*D≤⌊(L:ℝ)^σ⌋₊ := by
-    apply Nat.le_floor
-    rw [Nat.cast_mul]
-    have hd' := (hb b hmemb).1.trans (hheight.trans hg)
-    have hD : (D:ℝ)≤(L:ℝ)^τ := Nat.floor_le (by positivity)
-    exact (mul_le_mul hd' hD (Nat.cast_nonneg D) (by positivity)).trans_eq (by rw [←Real.rpow_add hL',sub_add_cancel])
-  have hband := ht N L N z y W D ((le_max_left ..).trans hL) le_rfl hLN le_rfl hz hzy (by omega) hcut
-    m S d u θ (hS.trans hheight) (fun b hmemb => ⟨hd b hmemb,(hb b hmemb).1.trans hheight,
-      (hb b hmemb).2.1.trans hheight,(hb b hmemb).2.2⟩) h (fun v => (hh v).trans hheight) v
-  have hmarg : c/16*N/l^4 ≤ c*N/ℓ^4 := by
-    have hp := pow_le_pow_left₀ hℓp.le hlcomp 4
-    apply (div_le_div_iff₀ (pow_pos (zero_lt_one.trans_le hl) _) (pow_pos hℓp _)).mpr
-    have he := mul_le_mul_of_nonneg_left hp (by positivity : 0≤c/16*N)
-    nlinarith only [he]
-  exact (mul_le_mul_of_nonneg_left (hband.trans hmarg) (by norm_num : (0:ℝ)≤4)).trans
-    (hmod n hn₁ hn₂ hn₆ hnloc).1
-
 open ArithmeticFunction DirichletCharacter
 
 private theorem mangoldt_trig_nonneg {q : ℕ} [NeZero q] (χ : DirichletCharacter ℂ q) {s : ℝ} (hs : 1<s) :
@@ -9722,81 +9566,6 @@ private theorem presieved_minor_power (γ : ℝ) (hγ : 0<γ) (k : ℕ) :
       congr 1
       ring
 
-
-/-- The combined pre-sieved replacement error on the complement of all
-rationals of height DY fits the masked model margin, simultaneously for each
-test outside its own power-saving set of ordinary integer targets. -/
-theorem presieved_minor_model_margin (ρ γ : ℝ) (hρ : 0<ρ) (hγ : 0<γ) (k : ℕ) :
-    ∃ U₀ : ℕ, 0<U₀ ∧ ∀ U : ℕ, U₀≤U → ∀ᶠ X : ℕ in atTop,
-      let L := X/2
-      let l := Real.log (X+2:ℕ)
-      let model := fun v => (ρ/l^2)*RoughModel.modelWeight X (FareyBrun.cut X U) v
-      ∀ (D Y z y P : ℕ) (A B : ℝ) (w₁ w₂ : ℕ → ℝ),
-        (X:ℝ)^γ≤Y → (D:ℝ)≤(X:ℝ)^(γ/16) → Y≤L → Y≤P+1 → Y≤z+1 → z≤y → 2≤P → P≤L →
-        Real.sqrt Y≤(X:ℝ)^(1/5:ℝ) → |A|≤l^k → |B|≤l^k →
-        (∀ d ∈ Icc 1 D, |w₁ d|≤l^k ∧ |w₂ d|≤l^k) →
-        ∀ (m : ℕ) [NeZero m], 2*X< m → ∀ h : ZMod m → ℂ, (∑ v : ZMod m, ‖h v‖^2)≤(X:ℝ)^(1+γ/16) →
-        let S := (univ : Finset (ZMod m)).filter (fun b => outsideRationals L (D*Y) ((b.val:ℝ)/m))
-        let F := fun b : ZMod m => phaseWindow L X ((b.val:ℝ)/m) (presieveResidual D z y P A B w₁ w₂)
-        ∃ E : Finset ℕ, (E.card:ℝ)≤(X:ℝ)^(1-γ/2) ∧ ∀ n : ℕ, 5*X≤4*n → 4*n≤7*X →
-          Nat.mod n 6=4 → Compatible n → n∉E →
-          4*‖PrimeFourier.band S F h n‖≤convolution (restrictCubes 7 model) (restrictCubes 13 model) n := by
-  obtain ⟨U₀,hU₀,c,hc,hmargin⟩ := ChenSieve.raw_model_square_margin ρ hρ k
-  refine ⟨U₀,hU₀,?_⟩
-  intro U hU
-  have hscale := CommonModel.logs_below_power 4 (by positivity : 0<16/c) (by positivity : 0<γ/16)
-  filter_upwards [presieved_minor_power γ hγ k,hmargin U hU,hscale,eventually_ge_atTop (4:ℕ)] with X hbound hm hlogs hX
-  let l := Real.log (X+2:ℕ)
-  have hX₀ : 0<(X:ℝ) := Nat.cast_pos.mpr (by omega)
-  have hX₁ : (1:ℝ)≤X := by exact_mod_cast (show 1≤X by omega)
-  have hl : 0<l := Real.log_pos (by exact_mod_cast (show 1<X+2 by omega))
-  have hln : l≤2*Real.log X :=
-    (Real.log_le_log (by exact_mod_cast (show 0<X+2 by omega) : (0:ℝ)<(X+2:ℕ))
-      (by exact_mod_cast (show X+2≤X^2 by nlinarith [Nat.mul_le_mul_right X hX]) : ((X+2:ℕ):ℝ)≤(X:ℝ)^2)).trans_eq
-      (by rw [Real.log_pow]; norm_num)
-  have hfloor : (X:ℝ)^(1-γ/16)≤c*X/l^4 := by
-    have ht : l^4 ≤ c*((X:ℝ)^(γ/16)) := by
-      have hg := mul_le_mul_of_nonneg_left hlogs hc.le
-      have he : c*(16/c*(Real.log X)^4)=16*(Real.log X)^4 := by field_simp
-      rw [he] at hg
-      exact (pow_le_pow_left₀ hl.le hln 4).trans (by norm_num [mul_pow]; exact hg)
-    apply (le_div_iff₀ (pow_pos hl 4)).mpr
-    calc
-      _ ≤ (X:ℝ)^(1-γ/16)*(c*(X:ℝ)^(γ/16)) := mul_le_mul_of_nonneg_left ht (by positivity)
-      _ = c*X := by rw [mul_left_comm,←Real.rpow_add hX₀,sub_add_cancel,Real.rpow_one]
-  dsimp only
-  intro D Y z y P A B w₁ w₂ hY hD hYL hP hz hzy hP₂ hPL hs hA hB hw m _ hmX h hh
-  let S := (univ : Finset (ZMod m)).filter (fun b => outsideRationals (X/2) (D*Y) ((b.val:ℝ)/m))
-  let F := fun b : ZMod m => phaseWindow (X/2) X ((b.val:ℝ)/m) (presieveResidual D z y P A B w₁ w₂)
-  let G := PrimeFourier.band S F h
-  let t := (X:ℝ)^(1-γ/16)
-  let V := (univ : Finset (ZMod m)).filter (fun n => t<‖G n‖)
-  have hF (b : ZMod m) (hb : b∈S) : ‖F b‖≤(X:ℝ)^(1-3*γ/8) :=
-    hbound D Y z y P _ A B w₁ w₂ hY hD hYL hP hz hzy hP₂ hPL hs hA hB hw (mem_filter.mp hb).2
-  have henergy := (PrimeFourier.band_energy S F h hF).trans (mul_le_mul_of_nonneg_left hh (sq_nonneg _))
-  have ht : 0<t := Real.rpow_pos_of_pos hX₀ _
-  have hcard : (V.card:ℝ)*t^2 ≤ ∑ n : ZMod m, ‖G n‖^2 := calc
-    _ = ∑ _n ∈ V, t^2 := by simp
-    _ ≤ ∑ n ∈ V, ‖G n‖^2 := sum_le_sum (fun n hn => pow_le_pow_left₀ ht.le (mem_filter.mp hn).2.le 2)
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun _ _ _ => sq_nonneg _)
-  have hV : (V.card:ℝ)≤(X:ℝ)^(1-γ/2) := by
-    apply le_of_mul_le_mul_right (a:=t^2) _ (sq_pos_of_pos ht)
-    apply (hcard.trans henergy).trans
-    dsimp only [t]
-    rw [←Real.rpow_mul_natCast hX₀.le,←Real.rpow_mul_natCast hX₀.le,←Real.rpow_add hX₀,←Real.rpow_add hX₀]
-    apply Real.rpow_le_rpow_of_exponent_le hX₁
-    push_cast
-    linarith only [hγ]
-  refine ⟨V.image ZMod.val,(by exact_mod_cast card_image_le (s:=V) (f:=ZMod.val) :
-    ((V.image ZMod.val).card:ℝ)≤V.card).trans hV,?_⟩
-  intro n hn₁ hn₂ hn₆ hc' hn
-  have hn' : n< m := by omega
-  have he : ¬(n:ZMod m)∈V := by
-    intro hnV
-    apply hn
-    exact mem_image.mpr ⟨(n:ZMod m),hnV,ZMod.val_natCast_of_lt hn'⟩
-  have hg : ‖G (n:ZMod m)‖≤t := le_of_not_gt (fun h => he (mem_filter.mpr ⟨mem_univ _,h⟩))
-  exact (mul_le_mul_of_nonneg_left (hg.trans hfloor) (by norm_num : (0:ℝ)≤4)).trans (hm n hn₁ hn₂ hn₆ hc').1
 
 end SwitchedArcs
 
@@ -29154,8 +28923,8 @@ open GoldbachRoughFifth.AnalyticInput.ErdosStraus.PrimeEstimates.Mertens
 
 private def powerFloor (X : ℕ) (a : ℝ) := ⌊(X:ℝ)^a⌋₊
 
-private theorem reciprocal_power_band {a b h : ℝ} (ha : 0<a) (hab : a≤b) (hh : 0<h) :
-    ∀ᶠ X : ℕ in atTop, bandMass (powerFloor X a) (powerFloor X b) ≤ Real.log (b/a)+h := by
+private theorem reciprocal_power_band_error {a b h : ℝ} (ha : 0<a) (hab : a≤b) (hh : 0<h) :
+    ∀ᶠ X : ℕ in atTop, |bandMass (powerFloor X a) (powerFloor X b)-Real.log (b/a)|≤h := by
   obtain ⟨C,hC,hM⟩ := mertensSecond
   have grow := ((tendsto_rpow_atTop ha).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop 2
   have logs := (Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop (2*C/(h*a))
@@ -29172,8 +28941,8 @@ private theorem reciprocal_power_band {a b h : ℝ} (ha : 0<a) (hab : a≤b) (hh
     apply (div_le_iff₀ haL).mpr
     have e := (div_le_iff₀ (mul_pos hh ha)).mp hxlog
     nlinarith only [e]
-  have lower := (abs_le.mp (hM _ hx)).1
-  have upper := (abs_le.mp (hM _ (hx.trans hxy))).2
+  have lower := abs_le.mp (hM _ hx)
+  have upper := abs_le.mp (hM _ (hx.trans hxy))
   rw [Real.log_rpow hx0] at lower upper
   have eq (n : ℕ) : primes n=primesUpTo n := by
     ext p; simp only [primes,mem_filter,mem_Icc,mem_primesUpTo]
@@ -29186,7 +28955,12 @@ private theorem reciprocal_power_band {a b h : ℝ} (ha : 0<a) (hab : a≤b) (hh
   have eb := (div_le_div_of_nonneg_left hC.le haL (mul_le_mul_of_nonneg_right hab hL.le)).trans err
   dsimp only [powerFloor] at he ⊢
   rw [he,←mul_div_mul_right b a hL.ne',Real.log_div hbL.ne' haL.ne']
-  linarith only [lower,upper,err,eb]
+  exact abs_le.mpr ⟨by linarith only [lower.2,upper.1,err,eb],by linarith only [lower.1,upper.2,err,eb]⟩
+
+private theorem reciprocal_power_band {a b h : ℝ} (ha : 0<a) (hab : a≤b) (hh : 0<h) :
+    ∀ᶠ X : ℕ in atTop, bandMass (powerFloor X a) (powerFloor X b) ≤ Real.log (b/a)+h := by
+  filter_upwards [reciprocal_power_band_error ha hab hh] with X bound
+  linarith only [(abs_le.mp bound).2]
 
 private theorem switched_row_logs {X m lo hi y : ℕ} {a b h : ℝ} (hx : 1<X) (hh : 0<h)
     (hg : 2*Real.log 2+Real.log 3 ≤ h*Real.log X) (hm : 0 < m)
@@ -38424,6 +38198,624 @@ theorem chen_major_test_exceptions {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
   have nv : (n:ZMod m).val=n := by rw [ZMod.val_natCast,Nat.mod_eq_of_lt nm]
   by_contra! fail
   exact out (mem_image.mpr ⟨(n:ZMod m),mem_filter.mpr ⟨mem_univ _,fail⟩,nv⟩)
+
+
+/-- At n above U cubed Vaughan's identity consists of two sums with
+first factor at most U and two sums in which both factors exceed U. -/
+theorem vaughan_cube_split (U n : ℕ) (up : 0<U) (window : U^3<n) :
+    let M := (ArithmeticFunction.moebius : ArithmeticFunction ℝ)
+    let Z := (ArithmeticFunction.zeta : ArithmeticFunction ℝ)
+    let u := truncateArithmetic M U
+    let v := truncateArithmetic ArithmeticFunction.vonMangoldt U
+    let c := u*v
+    let a := truncateArithmetic c U
+    let b := truncateArithmetic Z U
+    ArithmeticFunction.vonMangoldt n = (u*ArithmeticFunction.log) n-(a*Z) n-
+      ((c-a)*(Z-b)) n+(((M-u)*Z)*(ArithmeticFunction.vonMangoldt-v)) n := by
+  intro M Z u v c a b
+  have un : U<n := (by simpa only [pow_one] using Nat.pow_le_pow_right up (by decide : 1≤3) : U≤U^3).trans_lt window
+  have vzero : v n=0 := ite_eq_right (not_le_of_gt un)
+  have van : ((c-a)*b) n=0 := by
+    rw [ArithmeticFunction.mul_apply]
+    apply sum_eq_zero; intro t ht
+    have pair := (Nat.mem_divisorsAntidiagonal.mp ht).1
+    by_cases left : t.1≤U^2
+    · have large : ¬t.2≤U := by
+        intro le
+        have := Nat.mul_le_mul left le
+        rw [pair,←pow_succ] at this
+        exact (not_le_of_gt window) this
+      simp only [b,truncateArithmetic,large,ite_false,mul_zero,ArithmeticFunction.coe_mk]
+    · have zc : c t.1=0 := truncate_moebius_mangoldt_support (P:=U) (S:=U^2) (by rw [pow_two]) _ (lt_of_not_ge left)
+      have off : ¬t.1≤U := fun le => left (le.trans (by simpa only [pow_one] using Nat.pow_le_pow_right up (by decide : 1≤2)))
+      have za : a t.1=0 := ite_eq_right off
+      simp [sub_apply,zc,za]
+  have mult : c*Z=a*Z+(c-a)*(Z-b)+(c-a)*b := by ring
+  have split : (c*Z) n=(a*Z) n+((c-a)*(Z-b)) n := by simpa only [add_apply,van,add_zero] using congrArg (fun f : ArithmeticFunction ℝ => f n) mult
+  have tail : ((M-u)*(ArithmeticFunction.vonMangoldt-v))*Z=((M-u)*Z)*(ArithmeticFunction.vonMangoldt-v) := by ring
+  have base := congrArg (fun f : ArithmeticFunction ℝ => f n) (vaughan_identity_real U U)
+  change (u*ArithmeticFunction.log-(c*Z)+v+((M-u)*(ArithmeticFunction.vonMangoldt-v))*Z) n=_ at base
+  rw [tail,add_apply,add_apply,sub_apply,vzero,split] at base
+  linarith only [base]
+
+private theorem vaughan_long_factor {U d : ℕ} (short : d≤U) :
+    ((((ArithmeticFunction.moebius : ArithmeticFunction ℝ)-truncateArithmetic (ArithmeticFunction.moebius : ArithmeticFunction ℝ) U)*
+        (ArithmeticFunction.zeta : ArithmeticFunction ℝ)) d)=0 := by
+  rw [ArithmeticFunction.mul_apply]
+  apply sum_eq_zero; intro t ht
+  have hd := (Nat.divisor_le (Nat.mem_divisors.mpr ⟨((Nat.mem_divisorsAntidiagonal.mp ht).1 ▸ dvd_mul_right t.1 t.2),(Nat.mem_divisorsAntidiagonal.mp ht).2⟩)).trans short
+  change (((ArithmeticFunction.moebius : ArithmeticFunction ℝ) t.1)-truncateArithmetic (ArithmeticFunction.moebius : ArithmeticFunction ℝ) U t.1)*_=0
+  have cut : truncateArithmetic (ArithmeticFunction.moebius : ArithmeticFunction ℝ) U t.1=(ArithmeticFunction.moebius : ArithmeticFunction ℝ) t.1 := ite_eq_left hd
+  rw [cut,sub_self,zero_mul]
+
+
+private theorem reciprocal_totient_band {a b ε : ℝ} (ha : 0<a) (ab : a≤b) (ep : 0<ε) :
+    ∀ᶠ X : ℕ in atTop, (∑ p∈primeBand (Gallagher.powerFloor X a) (Gallagher.powerFloor X b),1/(p.totient:ℝ))≤Real.log (b/a)+ε := by
+  let C := Real.log (b/a)
+  have cn : 0≤C := Real.log_nonneg ((one_le_div ha).mpr ab)
+  let t := ε/(2*(C+1+ε))
+  have tp : 0<t := div_pos ep (by positivity)
+  have grow := ((tendsto_rpow_atTop ha).comp (tendsto_natCast_atTop_atTop (R:=ℝ))).eventually_ge_atTop (1+1/t)
+  filter_upwards [Gallagher.reciprocal_power_band ha ab (show 0<ε/2 by positivity),grow] with X mass xl
+  change 1+1/t≤(X:ℝ)^a at xl
+  let B := primeBand (Gallagher.powerFloor X a) (Gallagher.powerFloor X b)
+  have row (p : ℕ) (hp : p∈B) : 1/(p.totient:ℝ)≤(1+t)*(1/(p:ℝ)) := by
+    have pr := ModelDescent.band_prime hp
+    have xp : (X:ℝ)^a<(p:ℝ) := (Nat.floor_lt (Real.rpow_nonneg (Nat.cast_nonneg X) a)).mp pr.2.1
+    have p0 : (0:ℝ)<p := by exact_mod_cast pr.1.pos
+    have q : (2:ℝ)≤p := by exact_mod_cast pr.1.two_le
+    have diff : 0<(p:ℝ)-1 := by linarith only [q]
+    rw [Nat.totient_prime pr.1,Nat.cast_sub pr.1.one_le,Nat.cast_one,mul_one_div]
+    apply (div_le_div_iff₀ diff p0).mpr
+    have good : 1/t≤(p:ℝ)-1 := by linarith only [xl,xp]
+    have m := (div_le_iff₀ tp).mp good
+    nlinarith only [m]
+  calc
+    _ ≤ ∑ p∈B,(1+t)*(1/(p:ℝ)) := sum_le_sum row
+    _ = (1+t)*bandMass (Gallagher.powerFloor X a) (Gallagher.powerFloor X b) := by rw [bandMass,mul_sum]
+    _ ≤ (1+t)*(C+ε/2) := mul_le_mul_of_nonneg_left mass (by positivity)
+    _ ≤ _ := by
+      have val : t*(2*(C+1+ε))=ε := div_mul_cancel₀ ε (by positivity)
+      nlinarith only [val,tp, mul_pos tp ep]
+
+/-- The weighted medium-prime density can be estimated by its logarithmic
+integral, with the exact denominator phi(p) and a continuous profile. -/
+theorem weighted_medium_integral {a b ε : ℝ} (ha : 0<a) (ab : a<b) (ep : 0<ε) (f : ℝ → ℝ)
+    (fc : ContinuousOn f (Set.Icc a b)) (fp : ∀ s∈Set.Icc a b,0≤f s) :
+    ∀ᶠ X : ℕ in atTop, (∑ p∈primeBand (Gallagher.powerFloor X a) (Gallagher.powerFloor X b),
+      f (Real.log p/Real.log X)/(p.totient:ℝ))≤(∫ s in a..b,f s/s)+ε := by
+  let C := Real.log (b/a)
+  have cn : 0≤C := Real.log_nonneg ((one_le_div ha).mpr ab.le)
+  let t := ε/(4*(C+1))
+  have tp : 0<t := div_pos ep (by positivity)
+  obtain ⟨δ,dp,distf⟩ := Metric.uniformContinuousOn_iff.mp (isCompact_Icc.uniformContinuousOn_of_continuous fc) t tp
+  obtain ⟨n,ng⟩ := exists_nat_gt ((b-a)/δ)
+  have np : 0<(n:ℝ) := (div_pos (sub_pos.mpr ab) dp).trans ng
+  let d := (b-a)/n
+  have d0 : 0<d := div_pos (sub_pos.mpr ab) np
+  have mesh : d<δ := (div_lt_iff₀ np).mpr (by simpa only [mul_comm] using (div_lt_iff₀ dp).mp ng)
+  let v (i : ℕ) := a+(i:ℝ)*d
+  have v0 : v 0=a := by simp [v]
+  have vn : v n=b := by dsimp only [v,d]; field_simp; ring
+  have mon : Monotone v := fun i j h => add_le_add_right (mul_le_mul_of_nonneg_right (by exact_mod_cast h) d0.le) a
+  have mem {i : ℕ} (h : i≤n) : v i∈Set.Icc a b := ⟨v0 ▸ mon (Nat.zero_le _),vn ▸ mon h⟩
+  have pos {i : ℕ} : 0<v i := ha.trans_le (v0 ▸ mon (Nat.zero_le _))
+  have close {i : ℕ} (hi : i<n) {s : ℝ} (hs : s∈Set.Icc (v i) (v (i+1))) :
+      |f s-f (v i)|<t := by
+    apply distf s ⟨(mem hi.le).1.trans hs.1,hs.2.trans (mem hi).2⟩ (v i) (mem hi.le)
+    rw [Real.dist_eq,abs_of_nonneg (sub_nonneg.mpr hs.1)]
+    have inc : v (i+1)=v i+d := by dsimp only [v]; push_cast; ring
+    linarith only [hs.2,inc,mesh]
+  let H (s : ℝ) := (f s+2*t)/s
+  have hC : ContinuousOn H (Set.Icc a b) := (fc.add continuousOn_const).div continuousOn_id (fun s hs => (ha.trans_le hs.1).ne')
+  have rowInt {i : ℕ} (ii : i<n) : IntervalIntegrable H volume (v i) (v (i+1)) :=
+    ContinuousOn.intervalIntegrable_of_Icc (mon (Nat.le_succ i)) (hC.mono (Set.Icc_subset_Icc (mem ii.le).1 (mem ii).2))
+  let B (i : ℕ) := f (v i)+t
+  have bp {i : ℕ} (h : i<n) : 0<B i := add_pos_of_nonneg_of_pos (fp _ (mem h.le)) tp
+  let cost (i : ℕ) := ε/(2*n*(B i+1))
+  have cp {i : ℕ} (h : i<n) : 0<cost i := by dsimp only [cost]; have := bp h; positivity
+  have allMass : ∀ᶠ X : ℕ in atTop,∀ i∈range n,
+      (∑ p∈primeBand (Gallagher.powerFloor X (v i)) (Gallagher.powerFloor X (v (i+1))),1/(p.totient:ℝ))≤
+        Real.log (v (i+1)/v i)+cost i := (eventually_all_finset _).mpr (fun i hi =>
+          reciprocal_totient_band pos (mon (Nat.le_succ i)) (cp (mem_range.mp hi)))
+  filter_upwards [allMass,eventually_ge_atTop (2:ℕ)] with X mass x2
+  have x1 : (1:ℝ)<X := by exact_mod_cast (by omega : 1<X)
+  have x0 := zero_lt_one.trans x1
+  have lx := Real.log_pos x1
+  let cut (i : ℕ) := Gallagher.powerFloor X (v i)
+  let w (p : ℕ) := f (Real.log p/Real.log X)/(p.totient:ℝ)
+  have cuts : Monotone cut := fun _ _ ij => Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1.le (mon ij))
+  have ps {i j : ℕ} (h : i≤j) : primes (cut i)⊆primes (cut j) := by
+    intro p hp; obtain ⟨iv,pr⟩ := mem_filter.mp hp
+    exact mem_filter.mpr ⟨mem_Icc.mpr ⟨(mem_Icc.mp iv).1,(mem_Icc.mp iv).2.trans (cuts h)⟩,pr⟩
+  have partition : (∑ p∈primeBand (cut 0) (cut n),w p)=∑ i∈range n,∑ p∈primeBand (cut i) (cut (i+1)),w p := by
+    simp only [primeBand,sum_sdiff_eq_sub (ps (Nat.zero_le n)),sum_sdiff_eq_sub (ps (Nat.le_succ _))]
+    exact (sum_range_sub (fun i => ∑ p∈primes (cut i),w p) n).symm
+  have oneCell (i : ℕ) (ii : i<n) : (∑ p∈primeBand (cut i) (cut (i+1)),w p)≤(∫ s in v i..v (i+1),H s)+ε/(2*n) := by
+    have row (p : ℕ) (hp : p∈primeBand (cut i) (cut (i+1))) : w p≤B i*(1/(p.totient:ℝ)) := by
+      have pr := ModelDescent.band_prime hp
+      have p0 : (0:ℝ)<p := by exact_mod_cast pr.1.pos
+      have lower := Real.log_lt_log (Real.rpow_pos_of_pos x0 (v i)) ((Nat.floor_lt (Real.rpow_nonneg x0.le _)).mp pr.2.1)
+      have upper := Real.log_le_log p0 ((by exact_mod_cast pr.2.2 : (p:ℝ)≤cut (i+1)).trans (Nat.floor_le (Real.rpow_nonneg x0.le _)))
+      rw [Real.log_rpow x0] at lower upper
+      have variation := abs_lt.mp (close ii ⟨((lt_div_iff₀ lx).mpr lower).le,(div_le_iff₀ lx).mpr upper⟩)
+      rw [mul_one_div]
+      exact div_le_div_of_nonneg_right (by dsimp only [B]; linarith only [variation.2]) (Nat.cast_nonneg _)
+    have integ : B i*Real.log (v (i+1)/v i)≤∫ s in v i..v (i+1),H s := by
+      rw [←integral_inv_of_pos pos pos,←intervalIntegral.integral_const_mul]
+      have bI : IntervalIntegrable (fun s : ℝ => B i*s⁻¹) volume (v i) (v (i+1)) :=
+        ContinuousOn.intervalIntegrable_of_Icc (mon (Nat.le_succ i)) (continuousOn_const.mul (continuousOn_id.inv₀ (fun s hs => (pos.trans_le hs.1).ne')))
+      apply intervalIntegral.integral_mono_on (mon (Nat.le_succ i)) bI (rowInt ii)
+      intro s hs
+      rw [←div_eq_mul_inv]
+      exact div_le_div_of_nonneg_right (by dsimp only [B]; linarith only [(abs_lt.mp (close ii hs)).1]) (pos.le.trans hs.1)
+    have pay : B i*cost i≤ε/(2*n) := by
+      have bpos := bp ii
+      dsimp only [cost]; rw [←mul_div_assoc]
+      apply (div_le_div_iff₀ (by positivity) (by positivity)).mpr
+      nlinarith only [mul_pos ep np]
+    calc
+      _ ≤ ∑ p∈primeBand (cut i) (cut (i+1)),B i*(1/(p.totient:ℝ)) := sum_le_sum row
+      _ ≤ B i*(Real.log (v (i+1)/v i)+cost i) := by rw [←mul_sum]; exact mul_le_mul_of_nonneg_left (mass i (mem_range.mpr ii)) (bp ii).le
+      _ ≤ _ := by rw [mul_add]; exact add_le_add integ pay
+  have bound := sum_le_sum (fun i h => oneCell i (mem_range.mp h))
+  rw [sum_add_distrib,intervalIntegral.sum_integral_adjacent_intervals (f:=H) (a:=v) (n:=n) (fun _ hi => rowInt hi),v0,vn,sum_const,card_range,nsmul_eq_mul] at bound
+  have fee : (n:ℝ)*(ε/(2*n))=ε/2 := by field_simp
+  rw [fee] at bound
+  have int : (∫ s in a..b,H s)=(∫ s in a..b,f s/s)+2*t*C := by
+    have i₁ : IntervalIntegrable (fun s : ℝ => f s/s) volume a b := (fc.div continuousOn_id (fun s hs => (ha.trans_le hs.1).ne')).intervalIntegrable_of_Icc ab.le
+    have i₂ : IntervalIntegrable (fun s : ℝ => 2*t*s⁻¹) volume a b := ContinuousOn.intervalIntegrable_of_Icc ab.le
+      (continuousOn_const.mul (continuousOn_id.inv₀ (fun s hs => (ha.trans_le hs.1).ne')))
+    simp only [H,div_eq_mul_inv,add_mul] at i₁ ⊢
+    rw [intervalIntegral.integral_add i₁ i₂,intervalIntegral.integral_const_mul,integral_inv_of_pos ha (ha.trans ab)]
+  rw [int] at bound
+  have base := partition.le.trans bound
+  change (∑ p∈primeBand (Gallagher.powerFloor X (v 0)) (Gallagher.powerFloor X (v n)),w p)≤_ at base
+  rw [v0,vn] at base
+  have val : t*(4*(C+1))=ε := div_mul_cancel₀ ε (by positivity)
+  linarith only [base,val,tp]
+
+private theorem band_density_as_real (P W D : ℕ) (sg : Bool) :
+    bandRosserDensity P W D sg=(principalDensity (bandModulus P W) (bandCoefficient P W D sg):ℂ) := by
+  let M := bandModulus P W
+  have m0 : 0<M := prod_pos (fun p h => (ModelDescent.band_prime h).1.pos)
+  rw [bandRosserDensity,mainDensity,principalDensity,Complex.ofReal_sum]
+  calc
+    _ = ∑ d∈bandRows P W D,((bandCoefficient P W D sg d/(d.totient:ℝ):ℝ):ℂ) := by push_cast; rfl
+    _ = _ := by
+      apply sum_subset (inter_subset_left (s₂:=Icc 1 D))
+      intro d hd out
+      have pos := Nat.pos_of_dvd_of_pos (Nat.mem_divisors.mp hd).1 m0
+      have neg : ¬d<D := fun low => out (mem_inter.mpr ⟨hd,mem_Icc.mpr ⟨pos,low.le⟩⟩)
+      cases sg <;> simp [bandCoefficient,lowerRosserWeight,upperRosserWeight,neg]
+
+private theorem band_principal_data {P W : ℕ} (hp : 2≤P) :
+    Squarefree (bandModulus P W) ∧ (bandModulus P W).Coprime 2 ∧ ∀ p∈(bandModulus P W).primeFactors,p≤W := by
+  have prime (p : ℕ) (h : p∈primeBand P W) := (ModelDescent.band_prime h).1
+  have pf : (bandModulus P W).primeFactors=primeBand P W := Nat.primeFactors_prod prime
+  have nz : bandModulus P W≠0 := (prod_pos (fun p h => (prime p h).pos)).ne'
+  refine ⟨Finset.squarefree_prod_of_pairwise_isCoprime (fun p h q k ne => Nat.coprime_iff_isRelPrime.mp ((Nat.coprime_primes (prime p h) (prime q k)).mpr ne)) (fun p h => (prime p h).squarefree),?_,?_⟩
+  · apply Nat.Coprime.symm
+    exact Nat.prime_two.coprime_iff_not_dvd.mpr (fun dv => (not_lt_of_ge hp) (ModelDescent.band_prime (pf ▸ (Nat.mem_primeFactors.mpr ⟨Nat.prime_two,dv,nz⟩))).2.1)
+  · intro p pr; exact (ModelDescent.band_prime (pf ▸ pr)).2.2
+
+open MathlibNt.SieveTheory MathlibNt.SieveTheory.JurkatRichert1965ChenGammaOneQOne
+open MathlibNt.SieveTheory.SuzukiFiniteContinuousLayers
+
+/-- Lower bound for the actual combined principal coefficient, including
+the level D/p in every medium row and the switched upper-sieve density. -/
+theorem chen_principal_coefficients {s₀ ε : ℝ} (s2 : 2 ≤ s₀) (s5 : s₀≤5) (ep : 0<ε) :
+    ∃ T : ℕ,∀ P z y W D : ℕ,2≤P → T≤D →
+      z<⌈(D:ℝ)^(1/s₀)⌉₊ → 2≤z → 2≤W →
+      ∀ (σ : ℕ → ℝ) (s c : ℝ),3/2 ≤ s → s≤4 → 0≤c → W<⌈(D:ℝ)^(1/s)⌉₊ →
+      (∀ p∈mediumPrimeRows z y,T≤D/p ∧ 3/2 ≤ σ p ∧ σ p≤4 ∧ z<⌈((D/p:ℕ):ℝ)^(1/σ p)⌉₊) →
+      let A := progressionProduct (bandModulus P z)
+      let B := progressionProduct (bandModulus P W)
+      A*(suzukiContinuousLowerFactor s₀-ε-(∑ p∈mediumPrimeRows z y,(suzukiContinuousUpperFactor (σ p)+ε)/(p.totient:ℝ))/2)-
+        c*B*(suzukiContinuousUpperFactor s+ε)/2 ≤
+      (bandRosserDensity P z D false).re-(∑ p∈mediumPrimeRows z y,(bandRosserDensity P z (D/p) true).re/(p.totient:ℝ))/2-
+        c*(bandRosserDensity P W D true).re/2 := by
+  obtain ⟨T,run⟩ := rosser_principal_coefficients s₀ s2 s5 ε ep
+  refine ⟨T,?_⟩
+  intro P z y W D p2 big zcut z2 w2 σ s c sl su cp wcut each A B
+  obtain ⟨sf,odd,cap⟩ := band_principal_data (W:=z) p2
+  obtain ⟨sw,ow,cw⟩ := band_principal_data (W:=W) p2
+  have low : A*(suzukiContinuousLowerFactor s₀-ε)≤(bandRosserDensity P z D false).re := by
+    rw [band_density_as_real,Complex.ofReal_re]
+    exact (run D big _ sf odd).1 (by omega) (fun p h => (cap p h).trans_lt zcut)
+  have high : (bandRosserDensity P W D true).re≤B*(suzukiContinuousUpperFactor s+ε) := by
+    rw [band_density_as_real,Complex.ofReal_re]
+    exact (run D big _ sw ow).2 s sl su (by omega) (fun p h => (cw p h).trans_lt wcut)
+  have med (p : ℕ) (h : p∈mediumPrimeRows z y) :
+      (bandRosserDensity P z (D/p) true).re≤A*(suzukiContinuousUpperFactor (σ p)+ε) := by
+    obtain ⟨big',s₁,s₂,zc⟩ := each p h
+    rw [band_density_as_real,Complex.ofReal_re]
+    exact (run (D/p) big' _ sf odd).2 _ s₁ s₂ (by omega) (fun p h => (cap p h).trans_lt zc)
+  have rows := sum_le_sum (s:=mediumPrimeRows z y) (fun p h => div_le_div_of_nonneg_right (med p h) (Nat.cast_nonneg (α:=ℝ) p.totient))
+  simp_rw [mul_div_assoc] at rows
+  rw [←mul_sum] at rows
+  linarith only [low,rows,mul_le_mul_of_nonneg_left high cp]
+
+
+private def upperProfile (s : ℝ) := suzukiLowerSieveAmplitude*(1+sievePrimitive (max 2 (s-1)))/max (3/2) s
+
+private theorem upper_profile_continuous : Continuous upperProfile := by
+  have inner : Continuous (fun s : ℝ => sievePrimitive (max 2 (s-1))) :=
+    ChenSieve.primitive_continuous.comp_continuous (by fun_prop) (fun s => (show (2:ℝ) ≤ max 2 (s-1) from le_max_left ..))
+  exact (continuous_const.mul (continuous_const.add inner)).div (by fun_prop)
+    (fun s => ne_of_gt (lt_of_lt_of_le (by norm_num : (0:ℝ)<3/2) (le_max_left _ _)))
+
+private theorem upper_profile_eq {s : ℝ} (low : 3/2 ≤ s) (hi : s≤5) : upperProfile s=suzukiContinuousUpperFactor s := by
+  rw [ChenSieve.upper_factor_eq (by linarith only [low]) hi,upperProfile,normalizedUpperFactor,max_eq_right low]; ring
+
+private def lowerIntegrand (x : ℝ) := (max 4 x-1)⁻¹*(1+sievePrimitive (max 4 x-2))
+private def lowerProfile (s : ℝ) := suzukiLowerSieveAmplitude/max 4 s*(Real.log 3+∫ x in (4:ℝ)..s,lowerIntegrand x)
+
+private theorem lower_profile_continuous : Continuous lowerProfile := by
+  have c : Continuous (fun x : ℝ => sievePrimitive (max 4 x-2)) :=
+    ChenSieve.primitive_continuous.comp_continuous (by fun_prop) (fun x => by change (2:ℝ) ≤ max 4 x-2; linarith only [le_max_left (4:ℝ) x])
+  have ci : Continuous lowerIntegrand :=
+    (continuous_const.max continuous_id |>.sub continuous_const |>.inv₀ (fun x => by change max 4 x-1≠0; linarith only [le_max_left (4:ℝ) x])).mul (continuous_const.add c)
+  have primitive := intervalIntegral.continuous_primitive (μ:=volume) (fun a b => ci.intervalIntegrable a b) 4
+  exact (continuous_const.div (by fun_prop) (fun s => ne_of_gt (lt_of_lt_of_le (by norm_num : (0:ℝ)<4) (le_max_left _ _)))).mul
+    (continuous_const.add primitive)
+
+private theorem lower_profile_eq {s : ℝ} (hs : 4 ≤ s) (hi : s≤5) : lowerProfile s=suzukiContinuousLowerFactor s := by
+  rw [suzukiContinuousLowerFactor_eq_second_source_formula jr1965Section13HatSourceContract hs (by linarith only [hi]),lowerProfile,max_eq_right hs]
+  congr 2
+  apply intervalIntegral.integral_congr
+  rw [Set.uIcc_of_le hs]
+  intro x hx
+  simp only [lowerIntegrand,max_eq_right hx.1,sievePrimitive]
+
+/-- A strict sub-half level, perturbed sieve factors and both switched
+block coefficients still leave a positive principal margin. -/
+theorem stable_chen_margin :
+    ∃ h : ℝ,0<h ∧ h<1/10 ∧ suzukiLowerSieveAmplitude/5000 ≤
+      suzukiContinuousLowerFactor (5-h)-h-
+      (∫ t in (1/10:ℝ)..(8/25:ℝ),(suzukiContinuousUpperFactor (5-10*t-h)+h)/(2*t))-
+      (3/5+h)/2*(suzukiContinuousUpperFactor (3-h)+h)*(139/200+h)-h := by
+  let J (h t : ℝ) := (upperProfile (5-10*t-h)+h)/(2*max (1/10) t)
+  have jc : Continuous (Function.uncurry J) := by
+    apply (upper_profile_continuous.comp (by fun_prop : Continuous (fun x : ℝ×ℝ => 5-10*x.2-x.1)) |>.add continuous_fst).div (by fun_prop)
+    intro x; exact (mul_pos (by norm_num) (lt_of_lt_of_le (by norm_num : (0:ℝ)<1/10) (le_max_left _ x.2))).ne'
+  let I (h : ℝ) := ∫ t in (1/10:ℝ)..(8/25:ℝ),J h t
+  have ic : Continuous I := intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' jc _ _
+  let M (h : ℝ) := lowerProfile (5-h)-h-I h-(3/5+h)/2*(upperProfile (3-h)+h)*(139/200+h)-h
+  have mc : Continuous M := by
+    have low : Continuous (fun h : ℝ => lowerProfile (5-h)) := lower_profile_continuous.comp (by fun_prop)
+    have up : Continuous (fun h : ℝ => upperProfile (3-h)) := upper_profile_continuous.comp (by fun_prop)
+    dsimp only [M]; fun_prop
+  have ap : 0<suzukiLowerSieveAmplitude := by linarith only [ChenSieve.chen_main_term_margin.1]
+  have zeroI : I 0=suzukiLowerSieveAmplitude*∫ t in (1/10:ℝ)..(8/25:ℝ),normalizedUpperFactor (5-10*t)/(2*t) := by
+    rw [←intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    rw [Set.uIcc_of_le (by norm_num)]
+    intro t ht
+    dsimp only [J]
+    rw [sub_zero,add_zero,max_eq_right ht.1,upper_profile_eq (by linarith [ht.2]) (by linarith [ht.1]),
+      ChenSieve.upper_factor_eq (by linarith [ht.2]) (by linarith [ht.1])]
+    ring
+  have margin : suzukiLowerSieveAmplitude/5000<M 0 := by
+    dsimp only [M]
+    simp only [zeroI,sub_zero,add_zero]
+    rw [lower_profile_eq (by norm_num) (by norm_num),ChenSieve.lower_five_eq]
+    rw [upper_profile_eq (by norm_num) (by norm_num),ChenSieve.upper_factor_eq (by norm_num : (1:ℝ)<3) (by norm_num)]
+    linarith only [mul_le_mul_of_nonneg_left (ChenSieve.strict_switch_margin (c:=139/200) le_rfl) ap.le,ap]
+  obtain ⟨δ,dp,near⟩ := Metric.continuousAt_iff.mp (mc.continuousAt (x:=0)) (M 0-suzukiLowerSieveAmplitude/5000) (sub_pos.mpr margin)
+  let h := min (δ/2) (1/20)
+  have hp : 0<h := lt_min (by positivity) (by norm_num)
+  have hd : h<δ := (min_le_left ..).trans_lt (by linarith only [dp])
+  have hs : h<1/10 := (min_le_right ..).trans_lt (by norm_num)
+  have eqI : I h=∫ t in (1/10:ℝ)..(8/25:ℝ),(suzukiContinuousUpperFactor (5-10*t-h)+h)/(2*t) := by
+    apply intervalIntegral.integral_congr
+    rw [Set.uIcc_of_le (by norm_num)]
+    intro t ht
+    dsimp only [J]
+    rw [max_eq_right ht.1,upper_profile_eq (by linarith [ht.2,hs]) (by linarith [ht.1,hp])]
+  have dist := near (x:=h) (by simpa only [Real.dist_eq,sub_zero,abs_of_pos hp] using hd)
+  rw [Real.dist_eq] at dist
+  refine ⟨h,hp,hs,?_⟩
+  have val : suzukiLowerSieveAmplitude/5000≤M h := by linarith only [(abs_lt.mp dist).1]
+  simpa only [M,eqI,lower_profile_eq (by linarith only [hs] : 4≤5-h) (by linarith only [hp]),
+    upper_profile_eq (by linarith only [hs] : 3/2≤3-h) (by linarith only [hp])] using val
+
+
+private theorem progression_band_eq (P z : ℕ) : progressionProduct (bandModulus P z)=
+    ∏ p∈primeBand P z,(1-((p.totient:ℝ))⁻¹) := by
+  rw [progressionProduct,show (bandModulus P z).primeFactors=primeBand P z from Nat.primeFactors_prod (fun p hp => (ModelDescent.band_prime hp).1)]
+
+private theorem progression_band_pos {P z : ℕ} (p2 : 2≤P) : 0<progressionProduct (bandModulus P z) := by
+  rw [progression_band_eq]
+  apply prod_pos; intro p h
+  have pr := ModelDescent.band_prime h
+  have big : (2:ℝ)<p := by exact_mod_cast p2.trans_lt pr.2.1
+  rw [Nat.totient_prime pr.1,Nat.cast_sub pr.1.one_le,Nat.cast_one]
+  exact sub_pos.mpr (inv_lt_one_of_one_lt₀ (by linarith only [big]))
+
+/-- The relative upper-sieve density at a longer cutoff has the
+archimedean ratio a/b, uniformly in the common pre-sieve. -/
+theorem progression_band_ratio {a b ε : ℝ} (ha : 0<a) (ab : a≤b) (ep : 0<ε) :
+    ∀ᶠ X : ℕ in atTop,∀ P : ℕ,2≤P → P≤Gallagher.powerFloor X a →
+      progressionProduct (bandModulus P (Gallagher.powerFloor X b))≤
+        progressionProduct (bandModulus P (Gallagher.powerFloor X a))*(a/b+ε) := by
+  have bp := ha.trans_le ab
+  have base := div_pos ha bp
+  let h := Real.log (1+ε/(a/b))
+  have hh : 0<h := Real.log_pos (by linarith only [div_pos ep base] : 1<1+ε/(a/b))
+  filter_upwards [Gallagher.reciprocal_power_band_error ha ab hh,eventually_ge_atTop (2:ℕ)] with X mass x2
+  intro P p2 pz
+  let z := Gallagher.powerFloor X a
+  let W := Gallagher.powerFloor X b
+  have x1 : (1:ℝ)≤X := by exact_mod_cast (by omega : 1≤X)
+  have zw : z≤W := Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1 ab)
+  have inc {i j : ℕ} (ij : i≤j) : primes i⊆primes j := by
+    intro p h; obtain ⟨iv,pr⟩ := mem_filter.mp h
+    exact mem_filter.mpr ⟨mem_Icc.mpr ⟨(mem_Icc.mp iv).1,(mem_Icc.mp iv).2.trans ij⟩,pr⟩
+  have sets : primeBand P W=primeBand P z∪primeBand z W := by
+    apply Finset.ext; intro p
+    simp only [primeBand,Finset.mem_union,Finset.mem_sdiff]
+    have zd : p∈primes z → p∈primes W := fun h => inc zw h
+    have pd : p∈primes P → p∈primes z := fun h => inc pz h
+    constructor
+    · rintro ⟨pw,np⟩
+      by_cases hz : p∈primes z
+      · exact Or.inl ⟨hz,np⟩
+      · exact Or.inr ⟨pw,hz⟩
+    · rintro (⟨hz,np⟩|⟨pw,nz⟩)
+      · exact ⟨zd hz,np⟩
+      · exact ⟨pw,fun h => nz (pd h)⟩
+  have dis : Disjoint (primeBand P z) (primeBand z W) := disjoint_left.mpr (fun p hz hw => (mem_sdiff.mp hw).2 (mem_sdiff.mp hz).1)
+  have split : progressionProduct (bandModulus P W)=progressionProduct (bandModulus P z)*progressionProduct (bandModulus z W) := by
+    simp only [progression_band_eq,sets,prod_union dis]
+  have keep : progressionProduct (bandModulus z W)≤Real.exp (-bandMass z W) := by
+    rw [progression_band_eq,bandMass,←sum_neg_distrib,Real.exp_sum]
+    apply Finset.prod_le_prod₀
+    · intro p hp
+      have pr := ModelDescent.band_prime hp
+      have big : (2:ℝ)<p := by exact_mod_cast (p2.trans pz).trans_lt pr.2.1
+      rw [Nat.totient_prime pr.1,Nat.cast_sub pr.1.one_le,Nat.cast_one]
+      exact (sub_pos.mpr (inv_lt_one_of_one_lt₀ (by linarith only [big]))).le
+    · intro p hp
+      have pr := (ModelDescent.band_prime hp).1
+      have p0 : (0:ℝ)<p.totient := by exact_mod_cast Nat.totient_pos.mpr pr.pos
+      have cmp := one_div_le_one_div_of_le p0 (by exact_mod_cast Nat.totient_le p : (p.totient:ℝ)≤p)
+      have tangent := Real.add_one_le_exp (-(1/(p:ℝ)))
+      rw [←one_div]; linarith only [cmp,tangent]
+  have exp : Real.exp (-bandMass z W)≤a/b+ε := calc
+    _ ≤ Real.exp (h-Real.log (b/a)) := Real.exp_le_exp.mpr (by linarith only [(abs_le.mp mass).1])
+    _ = _ := by rw [Real.exp_sub,Real.exp_log (by positivity : 0<1+ε/(a/b)),Real.exp_log (div_pos bp ha)]; field_simp
+  rw [split]
+  exact mul_le_mul_of_nonneg_left (keep.trans exp) (progression_band_pos p2).le
+
+private theorem medium_rows_eq_band (z y : ℕ) : mediumPrimeRows z y=primeBand z y := by
+  apply Finset.ext; intro p
+  simp only [mediumPrimeRows,primeBand,primes,Finset.mem_sdiff,mem_filter,mem_Ioc,mem_Icc]
+  constructor
+  · rintro ⟨⟨lo,hi⟩,pr⟩
+    exact ⟨⟨⟨pr.two_le,hi⟩,pr⟩,fun h => (not_le_of_gt lo) h.1.2⟩
+  · rintro ⟨⟨⟨p2,py⟩,pr⟩,out⟩
+    exact ⟨⟨lt_of_not_ge (fun le => out ⟨⟨p2,le⟩,pr⟩),py⟩,pr⟩
+
+private theorem chen_subhalf_levels (T : ℕ) {h : ℝ} (hp : 0<h) (hs : h<1/10) :
+    ∀ᶠ X : ℕ in atTop,
+    let z := Gallagher.powerFloor X (1/10)
+    let y := Gallagher.powerFloor X (8/25)
+    let W := Gallagher.powerFloor X (1/6)
+    let D := Gallagher.powerFloor X (1/2-h/20)
+    let σ := fun p : ℕ => 5-10*(Real.log p/Real.log X)-h
+    T≤D ∧ 2≤z ∧ 2≤W ∧ z<⌈(D:ℝ)^(1/(5-h))⌉₊ ∧ W<⌈(D:ℝ)^(1/(3-h))⌉₊ ∧
+      ∀ p∈mediumPrimeRows z y,T≤D/p ∧ 3/2 ≤ σ p ∧ σ p≤4 ∧ z<⌈((D/p:ℕ):ℝ)^(1/σ p)⌉₊ := by
+  have castT := tendsto_natCast_atTop_atTop (R:=ℝ)
+  filter_upwards [((tendsto_rpow_atTop (show 0<h/20 by positivity)).comp castT).eventually_ge_atTop 4,
+    ((tendsto_rpow_atTop (by linarith only [hs] : 0<1/2-h/10-8/25)).comp castT).eventually_ge_atTop ((T:ℝ)+2),
+    ((tendsto_rpow_atTop (by norm_num : (0:ℝ)<1/10)).comp castT).eventually_ge_atTop 2,eventually_ge_atTop (2:ℕ)] with X gain room zbig x2
+  intro z y W D σ
+  let x := (X:ℝ)
+  have x1 : 1<x := by change (1:ℝ)<(X:ℝ); exact_mod_cast (by omega : 1<X)
+  have x0 := zero_lt_one.trans x1
+  let u := x^(1/2-h/10)
+  let Y := x^(8/25:ℝ)
+  change (T:ℝ)+2≤x^(1/2-h/10-8/25) at room
+  rw [Real.rpow_sub x0] at room
+  have Y1 : 1≤Y := Real.one_le_rpow x1.le (by norm_num)
+  have Y0 := zero_lt_one.trans_le Y1
+  have budget : ((T:ℝ)+2)*Y≤u := (le_div_iff₀ Y0).mp room
+  have two : (T:ℝ)+2≤u := (le_mul_of_one_le_right (by positivity) Y1).trans budget
+  have reserve : 4*u≤x^(1/2-h/20) := calc
+    _ ≤ x^(h/20)*u := mul_le_mul_of_nonneg_right gain (Real.rpow_nonneg x0.le _)
+    _ = _ := by dsimp only [u]; rw [←Real.rpow_add x0]; congr 1; ring
+  have floorD : x^(1/2-h/20)<(D:ℝ)+1 := Nat.lt_floor_add_one _
+  have Dlarge : 2*u≤D := by linarith only [reserve,floorD,two,Nat.cast_nonneg (α:=ℝ) T]
+  have uD : u<(D:ℝ) := by linarith only [Dlarge,two,Nat.cast_nonneg (α:=ℝ) T]
+  have cap {k R : ℕ} {s : ℝ} (sp : 0 < s) (bound : (k:ℝ)^s<R) : k<⌈(R:ℝ)^(1/s)⌉₊ := by
+    rw [Nat.lt_ceil,one_div,Real.lt_rpow_inv_iff_of_pos (Nat.cast_nonneg _) (Nat.cast_nonneg _) sp]; exact bound
+  have zpow (s : ℝ) (sg : 0 ≤ s) : (z:ℝ)^s≤x^((1/10)*s) :=
+    (Real.rpow_le_rpow (Nat.cast_nonneg _) (Nat.floor_le (Real.rpow_nonneg x0.le _)) sg).trans_eq (Real.rpow_mul x0.le _ _).symm
+  have wpow (s : ℝ) (sg : 0 ≤ s) : (W:ℝ)^s≤x^((1/6)*s) :=
+    (Real.rpow_le_rpow (Nat.cast_nonneg _) (Nat.floor_le (Real.rpow_nonneg x0.le _)) sg).trans_eq (Real.rpow_mul x0.le _ _).symm
+  change 2≤x^(1/10:ℝ) at zbig
+  have z2 : 2≤z := Nat.le_floor (by exact_mod_cast zbig)
+  have w2 := z2.trans (Nat.floor_le_floor (Real.rpow_le_rpow_of_exponent_le x1.le (by norm_num : (1/10:ℝ)≤1/6)))
+  have slo : 0<5-h := by linarith only [hs]
+  have sup : 0<3-h := by linarith only [hs]
+  have zCap := (zpow _ slo.le).trans_eq (by dsimp only [u]; congr 1; ring : x^((1/10)*(5-h))=u)
+  have wCap := (wpow _ sup.le).trans (Real.rpow_le_rpow_of_exponent_le x1.le (by linarith only [hp] : (1/6)*(3-h)≤1/2-h/10))
+  refine ⟨by exact_mod_cast (by linarith only [two,uD] : (T:ℝ)≤D),z2,w2,cap slo (zCap.trans_lt uD),cap sup (wCap.trans_lt uD),?_⟩
+  intro p row
+  obtain ⟨pr,zp,py⟩ := ModelDescent.band_prime ((medium_rows_eq_band z y) ▸ row)
+  let t := Real.log p/Real.log X
+  have p0 : (0:ℝ)<p := by exact_mod_cast pr.pos
+  have pY : (p:ℝ)≤Y := (by exact_mod_cast py : (p:ℝ)≤y).trans (Nat.floor_le (Real.rpow_nonneg x0.le _))
+  have gx := Real.log_lt_log (Real.rpow_pos_of_pos x0 (1/10:ℝ)) ((Nat.floor_lt (Real.rpow_nonneg x0.le _)).mp zp)
+  have gy := Real.log_le_log p0 pY
+  dsimp only [Y] at gy
+  rw [Real.log_rpow x0] at gx gy
+  have tx : 1/10<t := (lt_div_iff₀ (Real.log_pos x1)).mpr gx
+  have ty : t≤8/25 := (div_le_iff₀ (Real.log_pos x1)).mpr gy
+  have low : 3/2 ≤ σ p := by change 3/2 ≤ 5-10*t-h; linarith only [hs,ty]
+  have up : σ p≤4 := by change 5-10*t-h≤4; linarith only [hp,tx]
+  have sl : 0 < σ p := by linarith only [low]
+  have eq : x^t=(p:ℝ) := by
+    rw [Real.rpow_def_of_pos x0]
+    change Real.exp (Real.log x*(Real.log p/Real.log x))=p
+    rw [show Real.log x*(Real.log p/Real.log x)=Real.log p by field_simp [(Real.log_pos x1).ne'],Real.exp_log p0]
+  have below : (z:ℝ)^(σ p)≤u/p := (zpow _ sl.le).trans_eq (by
+    rw [show (1/10:ℝ)*σ p=1/2-h/10-t by change (1/10:ℝ)*(5-10*t-h)=_; ring,Real.rpow_sub x0,eq])
+  have prsv := (mul_le_mul_of_nonneg_left pY (by positivity : 0≤(T:ℝ)+2)).trans budget
+  have divcap : (D:ℝ)<((D/p:ℕ)+1:ℝ)*p := by
+    have v := Nat.lt_mul_div_succ D pr.pos
+    rw [mul_comm] at v
+    exact_mod_cast v
+  have pq : (p:ℝ)<u := by linarith only [prsv,mul_nonneg (Nat.cast_nonneg (α:=ℝ) T) p0.le,p0]
+  have narrow : u/p<(D/p:ℕ) := (div_lt_iff₀ p0).mpr (by linarith only [divcap,Dlarge,pq])
+  exact ⟨by exact_mod_cast (((le_div_iff₀ p0).mpr prsv).trans_lt narrow |>.le.trans' (by linarith : (T:ℝ)≤T+2)),
+    low,up,cap sl (below.trans_lt narrow)⟩
+
+/-- Positive Chen principal coefficient at genuine sub-half level, after
+subtracting the two switched blocks with their full combined coefficient. -/
+theorem positive_chen_principal :
+    ∃ h : ℝ,0<h ∧ h<1/10 ∧ ∀ᶠ X : ℕ in atTop,
+    let z := Gallagher.powerFloor X (1/10)
+    let y := Gallagher.powerFloor X (8/25)
+    let W := Gallagher.powerFloor X (1/6)
+    let D := Gallagher.powerFloor X (1/2-h/20)
+    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
+    ∀ P : ℕ,2≤P → P≤z →
+      progressionProduct (bandModulus P z)*(suzukiLowerSieveAmplitude/5000) ≤
+      (bandRosserDensity P z D false).re-
+        (∑ p∈mediumPrimeRows z y,(bandRosserDensity P z (D/p) true).re/(p.totient:ℝ))/2-
+        c*(bandRosserDensity P W D true).re/2 := by
+  obtain ⟨h,hp,hs,pos⟩ := stable_chen_margin
+  obtain ⟨T,sieve⟩ := chen_principal_coefficients (s₀:=5-h) (by linarith only [hs]) (by linarith only [hp]) hp
+  let f (t : ℝ) := upperProfile (5-10*t-h)+h
+  have fc : Continuous f := (upper_profile_continuous.comp (by fun_prop)).add continuous_const
+  have amp : 0<suzukiLowerSieveAmplitude := by linarith only [ChenSieve.chen_main_term_margin.1]
+  have upPos (s : ℝ) : 0≤upperProfile s := by
+    have mass := (ChenSieve.primitive_bounds (le_max_left 2 (s-1))).1
+    exact div_nonneg (mul_nonneg amp.le (by linarith only [mass])) ((by norm_num : (0:ℝ)≤3/2).trans (le_max_left ..))
+  have fp (t : ℝ) (_ : t∈Set.Icc (1/10:ℝ) (8/25:ℝ)) : 0≤f t := add_nonneg (upPos _) hp.le
+  have approx := weighted_medium_integral (a:=1/10) (b:=8/25) (by norm_num) (by norm_num) hp f fc.continuousOn fp
+  have ratio := progression_band_ratio (a:=1/10) (b:=1/6) (by norm_num) (by norm_num) hp
+  refine ⟨h,hp,hs,?_⟩
+  filter_upwards [approx,ratio,chen_subhalf_levels T hp hs,switched_block_coefficient,eventually_ge_atTop (128^4:ℕ)] with X weighted relative floors blocks xbig
+  intro z y W D c P p2 pz
+  let σ (p : ℕ) := 5-10*(Real.log p/Real.log X)-h
+  let A := progressionProduct (bandModulus P z)
+  let B := progressionProduct (bandModulus P W)
+  let U := suzukiContinuousUpperFactor (3-h)+h
+  let L := suzukiContinuousLowerFactor (5-h)-h
+  let M := ∑ p∈mediumPrimeRows z y,(suzukiContinuousUpperFactor (σ p)+h)/(p.totient:ℝ)
+  let I := ∫ t in (1/10:ℝ)..(8/25:ℝ),(suzukiContinuousUpperFactor (5-10*t-h)+h)/(2*t)
+  obtain ⟨DT,z2,w2,zD,wD,each⟩ := floors
+  have cz : c≤139/200 := blocks
+  have non (a b : ℕ) := (smooth_triple_scale X X 0 a b y xbig le_rfl (by omega) (Nat.zero_le _)).1
+  have cn : 0≤c := add_nonneg (non z y) (mul_nonneg (by norm_num) (non y (3*X)))
+  have Cp := progression_band_pos (z:=z) p2
+  have Cq := progression_band_pos (z:=W) p2
+  have upper : 0≤U := by
+    dsimp only [U]; rw [←upper_profile_eq (by linarith only [hs] : 3/2 ≤ 3-h) (by linarith only [hp])]
+    exact add_nonneg (upPos _) hp.le
+  have full := sieve P z y W D p2 DT zD z2 w2 σ (3-h) c (by linarith only [hs]) (by linarith only [hp]) cn wD each
+  have weightEq : M=∑ p∈primeBand z y,f (Real.log p/Real.log X)/(p.totient:ℝ) := by
+    dsimp only [M]; rw [←medium_rows_eq_band]
+    apply sum_congr rfl; intro p hpr
+    have sg := each p hpr
+    dsimp only [f]; rw [upper_profile_eq sg.2.1 (sg.2.2.1.trans (by norm_num))]
+  have intEq : (∫ t in (1/10:ℝ)..(8/25:ℝ),f t/t)=2*I := by
+    rw [←intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    rw [Set.uIcc_of_le (by norm_num)]; intro t ht
+    dsimp only [f]
+    rw [upper_profile_eq (by linarith [ht.2,hs]) (by linarith [ht.1,hp])]
+    ring
+  have sm : M≤2*I+h := weightEq.le.trans (weighted.trans_eq (by rw [intEq]))
+  have ratioBound : B≤A*(3/5+h) := by simpa only [show (1/10:ℝ)/(1/6)=3/5 by norm_num] using relative P p2 pz
+  have charge : c*B*U≤A*((3/5+h)*U*(139/200+h)) := calc
+    _ ≤ (139/200+h)*(A*(3/5+h))*U := mul_le_mul_of_nonneg_right (mul_le_mul (by linarith only [cz,hp]) ratioBound Cq.le (by positivity)) upper
+    _ = _ := by ring
+  have room : A*(suzukiLowerSieveAmplitude/5000)≤A*(L-I-(3/5+h)/2*U*(139/200+h)-h) :=
+    mul_le_mul_of_nonneg_left pos Cp.le
+  have ms := mul_le_mul_of_nonneg_left sm Cp.le
+  apply le_trans _ full
+  change _≤A*(L-M/2)-c*B*U/2
+  linarith only [room,ms,charge,mul_nonneg Cp.le hp.le]
+
+
+private theorem presieve_progression_mass : ∃ B : ℝ,0<B ∧ ∀ X P z : ℕ,2≤P → P≤z → z≤X →
+    (primeSurvival P*progressionProduct (bandModulus P z))⁻¹≤B*Real.log X := by
+  obtain ⟨C,cp,small⟩ := cramer_linear_normalization
+  obtain ⟨K,k1,rough⟩ := RoughFifthLocalProduct.exists_goldbach_inverse_interval_bound
+  have Kp : 0<K := by linarith only [k1]
+  have l2 : 0<Real.log 2 := Real.log_pos (by norm_num)
+  let A := 1+K/Real.log 2
+  have ap : 0<A := by dsimp only [A]; positivity
+  refine ⟨2*C*A,by positivity,?_⟩
+  intro X P z p2 pz zx
+  have p2' : (2:ℝ)≤P := by exact_mod_cast p2
+  have xp : 1<(X:ℝ) := by exact_mod_cast ((by omega : 1<P).trans_le (pz.trans zx))
+  have pp : 1<(P:ℝ) := by linarith only [p2']
+  have lp := Real.log_pos pp
+  have lp2 := Real.log_le_log (by norm_num) p2'
+  have upper : (z:ℝ)+1≤(X:ℝ)^2 := by
+    have v : (z:ℝ)≤X := by exact_mod_cast zx
+    nlinarith only [v,mul_nonneg (sub_nonneg.mpr (show (2:ℝ)≤X by exact_mod_cast (p2.trans (pz.trans zx)))) (Nat.cast_nonneg (α:=ℝ) X),xp]
+  have hl := Real.log_le_log (by positivity) upper
+  rw [Real.log_pow] at hl
+  let S := primeBand P z
+  have pr {p : ℕ} (h : p∈S) := ModelDescent.band_prime h
+  have bound := rough S (fun _ h => ⟨(pr h).1,p2.trans_lt (pr h).2.1⟩) (P:ℝ) ((z:ℝ)+1) p2'
+    (by exact_mod_cast (by omega : P≤z+1)) (fun p h => ⟨by exact_mod_cast (pr h).2.1.le,by exact_mod_cast Nat.lt_succ_of_le (pr h).2.2⟩)
+  have row : (progressionProduct (bandModulus P z))⁻¹≤Real.log ((z:ℝ)+1)/Real.log P*(1+K/Real.log P) := by
+    rw [progression_band_eq,←Finset.prod_inv_distrib]
+    apply le_trans _ bound
+    apply le_of_eq
+    apply prod_congr rfl; intro p h
+    rw [Nat.totient_prime (pr h).1,Nat.cast_sub (pr h).1.one_le,Nat.cast_one,one_div]
+  have sub : 1+K/Real.log P≤A := add_le_add_right (div_le_div_of_nonneg_left Kp.le l2 lp2) 1
+  have lz : 0≤Real.log ((z:ℝ)+1) := Real.log_nonneg (by linarith only [Nat.cast_nonneg (α:=ℝ) z])
+  have sp : 0<primeSurvival P := prod_pos (fun p h => sub_pos.mpr (inv_lt_one_of_one_lt₀ (by exact_mod_cast (mem_filter.mp h).2.one_lt)))
+  rw [mul_inv_rev]
+  calc
+    _ ≤ (Real.log ((z:ℝ)+1)/Real.log P*A)*(C*Real.log P) := mul_le_mul (row.trans (mul_le_mul_of_nonneg_left sub (div_nonneg lz lp.le)))
+      (small P p2) (inv_pos.mpr sp).le (by positivity)
+    _ = C*A*Real.log ((z:ℝ)+1) := by field_simp
+    _ ≤ _ := (mul_le_mul_of_nonneg_left hl (mul_nonneg cp.le ap.le)).trans_eq (by push_cast; ring)
+
+/-- After the prime and pre-sieve normalizations the strictly positive
+coefficient is uniform in P and is on the original inverse-log-squared scale. -/
+theorem chen_principal_model_scale :
+    ∃ h κ : ℝ,0<h ∧ h<1/10 ∧ 0<κ ∧ ∀ᶠ X : ℕ in atTop,
+    let z := Gallagher.powerFloor X (1/10)
+    let y := Gallagher.powerFloor X (8/25)
+    let W := Gallagher.powerFloor X (1/6)
+    let D := Gallagher.powerFloor X (1/2-h/20)
+    let c := tripleUpperScale X z y y+2*tripleUpperScale X y (3*X) y
+    ∀ P : ℕ,2≤P → P≤z → κ/(Real.log X)^2≤primeSurvival P/Real.log X*
+      ((bandRosserDensity P z D false).re-
+        (∑ p∈mediumPrimeRows z y,(bandRosserDensity P z (D/p) true).re/(p.totient:ℝ))/2-
+        c*(bandRosserDensity P W D true).re/2) := by
+  obtain ⟨h,hp,hs,principal⟩ := positive_chen_principal
+  obtain ⟨B,bp,sieve⟩ := presieve_progression_mass
+  let g := suzukiLowerSieveAmplitude/5000
+  have ap : 0<suzukiLowerSieveAmplitude := by linarith only [ChenSieve.chen_main_term_margin.1]
+  have gp : 0<g := by dsimp only [g]; positivity
+  refine ⟨h,g/B,hp,hs,div_pos gp bp,?_⟩
+  filter_upwards [principal,eventually_ge_atTop (2:ℕ)] with X main x2
+  intro z y W D c P p2 pz
+  let A := progressionProduct (bandModulus P z)
+  let L := Real.log (X:ℝ)
+  have x1 : (1:ℝ)<X := by exact_mod_cast (by omega : 1<X)
+  have lp : 0<L := Real.log_pos x1
+  have zx : z≤X := (Nat.floor_le_of_le (Real.rpow_le_self_of_one_le x1.le (by norm_num : (1/10:ℝ)≤1)))
+  have sp : 0<primeSurvival P := prod_pos (fun p h => sub_pos.mpr (inv_lt_one_of_one_lt₀ (by exact_mod_cast (mem_filter.mp h).2.one_lt)))
+  have mass := sieve X P z p2 pz zx
+  have a0 := progression_band_pos (z:=z) p2
+  have one : 1≤(B*L)*(primeSurvival P*A) := (div_le_iff₀ (mul_pos sp a0)).mp (by simpa only [one_div] using mass)
+  have low : (g/B)/L^2≤primeSurvival P/L*(A*g) := by
+    field_simp [bp.ne',lp.ne',bp,lp]
+    nlinarith only [one]
+  exact low.trans (mul_le_mul_of_nonneg_left (main P p2 pz) (div_nonneg sp.le lp.le))
 
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.ArcSmoothing
