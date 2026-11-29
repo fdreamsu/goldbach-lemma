@@ -37059,15 +37059,21 @@ theorem rosser_triple_major_with_presieve {Q P J j X lo hi y W r D₁ D : ℕ} (
   have count : (E.card:ℝ)≤D₁ := by exact_mod_cast (by simpa only [Nat.card_Icc,Nat.add_sub_cancel] using card_le_card ec : E.card≤D₁)
   gcongr
 
-private theorem rosser_density_abs (P W D : ℕ) (upper : Bool) :
-    ‖bandRosserDensity P W D upper‖≤(harmonic D:ℝ)^2 := by
-  unfold bandRosserDensity mainDensity
+
+private theorem rough_density_norm {D : ℕ} (B : Finset ℕ) (v : ℕ → ℝ)
+    (bc : B⊆Icc 1 D) (vc : ∀ d∈B,|v d|≤1) :
+    ‖mainDensity B (fun d => (v d:ℂ))‖≤(harmonic D:ℝ)^2 := by
+  unfold mainDensity
   apply (norm_sum_le ..).trans
   apply le_trans _ (OAI.LargePrimeGaps.sum_totient_reciprocal_le D)
-  apply le_trans _ (sum_le_sum_of_subset_of_nonneg (band_rows_data P W D).1 (fun d _ _ => by positivity))
-  apply sum_le_sum; intro d _
+  apply le_trans _ (sum_le_sum_of_subset_of_nonneg bc (fun d _ _ => by positivity))
+  apply sum_le_sum; intro d hd
   rw [norm_div,Complex.norm_real,Real.norm_eq_abs,Complex.norm_natCast]
-  exact div_le_div_of_nonneg_right (band_coefficient_bound P W D upper d) (Nat.cast_nonneg _)
+  exact div_le_div_of_nonneg_right (vc d hd) (Nat.cast_nonneg _)
+
+private theorem rosser_density_abs (P W D : ℕ) (upper : Bool) :
+    ‖bandRosserDensity P W D upper‖≤(harmonic D:ℝ)^2 :=
+  rough_density_norm (bandRows P W D) (bandCoefficient P W D upper) (band_rows_data P W D).1 (fun _ _ => band_coefficient_bound ..)
 
 private theorem upper_power_cover {P Q : ℕ} (pp : 0<P) (pq : P≤Q) :
     let J := Nat.log 2 (Q/P)+1
@@ -37775,6 +37781,101 @@ theorem prime_presieve_major_arc {X l T k i j Q P s D r : ℕ} (lp : 0<l) (ll : 
   · exact fun F cap w wc => prime_high_arc lp ll sp sl hk cut room F cap w wc r a θ
 
 
+
+private def mediumPrimeRows (z y : ℕ) := (Ioc z y).filter Nat.Prime
+
+/-- All upper sieves with their individual levels D/p are one rough
+divisor polynomial. Its principal coefficient is the sum over the same
+rows with the exact Euler factors. -/
+private theorem medium_band_polynomial (P z y D : ℕ) (pz : P≤z) :
+    ∃ F : Finset ℕ,F⊆Icc 1 D ∧ (∀ d∈F,roughModulus P d) ∧
+      ∃ v : ℕ → ℝ,(∀ d∈F,|v d|≤1) ∧
+      (∀ n : ℕ,0<n → progressionWeight F v n=∑ p∈mediumFactors z y n,bandRosser P z (D/p) n true) ∧
+      mainDensity F (fun d => (v d:ℂ))=
+        ∑ p∈mediumPrimeRows z y,bandRosserDensity P z (D/p) true/(p.totient:ℂ) := by
+  let U := mediumPrimeRows z y
+  let B (p : ℕ) := bandRows P z (D/p)
+  let R := (U ×ˢ Icc 1 D).filter (fun t : ℕ×ℕ => t.2∈B t.1)
+  let π (t : ℕ×ℕ) := t.1*t.2
+  let F := R.image π
+  let u (p d : ℕ) := bandCoefficient P z (D/p) true d
+  let v (m : ℕ) := if h : ∃ t∈R,π t=m then u h.choose.1 h.choose.2 else 0
+  have pInfo {p : ℕ} (h : p∈U) : p.Prime ∧ z<p := ⟨(mem_filter.mp h).2,(mem_Ioc.mp (mem_filter.mp h).1).1⟩
+  have info {t : ℕ×ℕ} (ht : t∈R) : t.1∈U ∧ t.2∈B t.1 := ⟨(mem_product.mp (mem_filter.mp ht).1).1,(mem_filter.mp ht).2⟩
+  have nd {p d k : ℕ} (hp : p∈U) (hd : d∈B k) : ¬p∣d := by
+    intro dvd
+    have pos : bandModulus P z≠0 := (prod_pos (fun p h => (ModelDescent.band_prime h).1.pos)).ne'
+    have h := Nat.mem_primeFactors.mpr ⟨(pInfo hp).1,dvd.trans (Nat.mem_divisors.mp (mem_inter.mp hd).1).1,pos⟩
+    have pf : (bandModulus P z).primeFactors=primeBand P z := Nat.primeFactors_prod (fun p h => (ModelDescent.band_prime h).1)
+    exact (not_le_of_gt (pInfo hp).2) (ModelDescent.band_prime (pf ▸ h)).2.2
+  have cop {p d : ℕ} (hp : p∈U) (hd : d∈B p) : p.Coprime d := (pInfo hp).1.coprime_iff_not_dvd.mpr (nd hp hd)
+  have inj : Set.InjOn π (R : Set (ℕ×ℕ)) := by
+    rintro ⟨p,d⟩ hpd ⟨q,e⟩ hqe he
+    have hp := (info hpd).1
+    have hq := (info hqe).1
+    change p*d=q*e at he
+    rcases (pInfo hp).1.dvd_mul.mp (he ▸ dvd_mul_right p d : p∣q*e) with pq | pe
+    · obtain rfl := (Nat.prime_dvd_prime_iff_eq (pInfo hp).1 (pInfo hq).1).mp pq
+      exact Prod.ext rfl (Nat.eq_of_mul_eq_mul_left (pInfo hp).1.pos he)
+    · exact (nd hp (info hqe).2 pe).elim
+  have pick (t : ℕ×ℕ) (hr : t∈R) : v (π t)=u t.1 t.2 := by
+    have h : ∃ a∈R,π a=π t := ⟨t,hr,rfl⟩
+    rw [show v (π t)=u h.choose.1 h.choose.2 from dite_eq_left h,inj h.choose_spec.1 hr h.choose_spec.2]
+  have expand {M : Type} [AddCommMonoid M] (f : ℕ → ℕ → M) :
+      (∑ t∈R,f t.1 t.2)=∑ p∈U,∑ d∈B p,f p d := by
+    rw [show R=(U ×ˢ Icc 1 D).filter (fun t : ℕ×ℕ => t.2∈B t.1) from rfl,sum_filter,sum_product]
+    apply sum_congr rfl; intro p _
+    rw [←sum_filter]
+    apply sum_congr _ (fun _ _ => rfl)
+    ext d; exact ⟨fun h => (mem_filter.mp h).2,fun h => mem_filter.mpr
+      ⟨mem_Icc.mpr ⟨(mem_Icc.mp ((band_rows_data P z (D/p)).1 h)).1,
+          (mem_Icc.mp ((band_rows_data P z (D/p)).1 h)).2.trans (Nat.div_le_self D p)⟩,h⟩⟩
+  refine ⟨F,?_,?_,v,?_,?_,?_⟩
+  · rintro m hm
+    obtain ⟨⟨p,d⟩,hr,rfl⟩ := mem_image.mp hm
+    have dp := mem_Icc.mp ((band_rows_data P z (D/p)).1 (info hr).2)
+    have pp := (pInfo (info hr).1).1.pos
+    exact mem_Icc.mpr ⟨Nat.mul_pos pp dp.1,by change p*d≤D; rw [mul_comm]; exact (Nat.le_div_iff_mul_le pp).mp dp.2⟩
+  · rintro m hm k hk
+    obtain ⟨⟨p,d⟩,hr,rfl⟩ := mem_image.mp hm
+    have pp := (pInfo (info hr).1).1
+    have dp := (mem_Icc.mp ((band_rows_data P z (D/p)).1 (info hr).2)).1
+    change k∈(p*d).primeFactors at hk
+    rw [Nat.primeFactors_mul pp.ne_zero (Nat.one_le_iff_ne_zero.mp dp),pp.primeFactors,mem_union,mem_singleton] at hk
+    exact hk.elim (fun eq => eq ▸ (pz.trans_lt (pInfo (info hr).1).2)) (fun h => (band_rows_data P z (D/p)).2 d (info hr).2 k h)
+  · rintro m hm
+    obtain ⟨⟨p,d⟩,hr,rfl⟩ := mem_image.mp hm
+    rw [pick _ hr]; exact band_coefficient_bound ..
+  · intro n hn
+    have md : mediumFactors z y n=U.filter (fun p => p∣n) := by
+      ext p
+      simp only [mediumFactors,medium,U,mediumPrimeRows,mem_filter,mem_Ioc,Nat.mem_primeFactors]
+      have nz := hn.ne'
+      tauto
+    rw [md,sum_filter,progressionWeight,show F=R.image π from rfl,sum_image inj]
+    calc
+      _ = ∑ t∈R,if t.1*t.2∣n then u t.1 t.2 else 0 := sum_congr rfl (fun t ht => by rw [pick t ht])
+      _ = _ := by
+        rw [expand (fun p d => if p*d∣n then u p d else 0)]
+        apply sum_congr rfl; intro p hp
+        rw [band_rosser_polynomial,progressionWeight]
+        by_cases dvd : p∣n
+        · rw [ite_eq_left dvd]; apply sum_congr rfl; intro d hd
+          have equiv : p*d∣n ↔ d∣n := ⟨fun h => (dvd_mul_left d p).trans h,fun h => (cop hp hd).mul_dvd_of_dvd_of_dvd dvd h⟩
+          simp only [equiv]; rfl
+        · rw [ite_eq_right dvd]; apply sum_eq_zero; intro d _
+          exact ite_eq_right (fun h => dvd ((dvd_mul_right p d).trans h))
+  · rw [mainDensity,show F=R.image π from rfl,sum_image inj]
+    calc
+      _ = ∑ t∈R,(u t.1 t.2:ℂ)/((t.1*t.2).totient:ℂ) := sum_congr rfl (fun t ht => by rw [pick t ht])
+      _ = _ := by
+        rw [expand (fun p d => (u p d:ℂ)/((p*d).totient:ℂ))]
+        apply sum_congr rfl; intro p hp
+        rw [bandRosserDensity,mainDensity,sum_div]
+        apply sum_congr rfl; intro d hd
+        rw [Nat.totient_mul (cop hp hd),Nat.cast_mul]
+        rw [div_div,mul_comm (d.totient:ℂ)]
+
 private theorem negative_two_moduli (Q : ℕ) :
     ∃ r : ℕ,∀ d∈Icc 1 Q,Nat.Coprime 2 d → r.Coprime d ∧ ∀ n : ℕ,Nat.ModEq d r n ↔ d∣n+2 := by
   let r := 2*Q.factorial-2
@@ -37802,22 +37903,20 @@ private theorem positive_shift_weight {r n : ℕ} (A : Finset ℕ) (u : ℕ → 
   · simp only [shiftedResidue,ite_eq_left yes,ite_eq_left ((rows d hd).mp yes),mul_one]
   · simp only [shiftedResidue,ite_eq_right yes,ite_eq_right (fun dv => yes ((rows d hd).mpr dv)),mul_zero,Complex.ofReal_zero]
 
-/-- Rationally twisted primes with the true positive shift n+2 in both
-arithmetic sieves. The Rosser sign and the pre-sieve sign are independent. -/
-theorem rosser_prime_major_with_presieve {X l T k i j Q P s D D₁ W : ℕ} (p2 : 2≤P) (l2 : 2≤l) (ll : 1≤Real.log l)
-    (level : P^500≤D₁) (dp : 0<D) (total : D₁*D≤Q) (pre main : Bool)
+/-- Prime discrepancy for an arbitrary rough divisor polynomial and either pre-sieve sign. -/
+private theorem prime_rough_major_with_presieve {X l T k i j Q P s D D₁ : ℕ} (p2 : 2≤P) (l2 : 2≤l) (ll : 1≤Real.log l)
+    (level : P^500≤D₁) (dp : 0<D) (total : D₁*D≤Q) (pre : Bool)
+    (B : Finset ℕ) (v' : ℕ → ℝ) (bc : B⊆Icc 1 D) (rd : ∀ d∈B,roughModulus P d) (vc : ∀ d∈B,|v' d|≤1)
     (sp : 0<s) (sl : s≤l) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j)) (a : ℤ) (θ : ℝ) :
-    let c := bandRosserDensity P W D main
+    let c := mainDensity B (fun d => (v' d:ℂ))
     ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
-      ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-c))‖ ≤
+      ((betaFlag P D₁ (n+2) pre:ℂ)*((progressionWeight B v' (n+2):ℂ)-c))‖ ≤
       (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l) := by
   intro c
   obtain ⟨A,capA,sm,u,uc,eq⟩ := beta_flag_polynomial p2 level pre
   let E := A.filter (Nat.Coprime 2)
-  let B := bandRows P W D
-  let v := fun d => (bandCoefficient P W D main d:ℂ)
+  let v := fun d => (v' d:ℂ)
   let w := fun d => (u d:ℂ)
-  obtain ⟨bc,rd⟩ := band_rows_data P W D
   have ep := (pow_pos (by omega : 0<P) 500).trans_le level
   have ec : E⊆Icc 1 D₁ := (filter_subset ..).trans capA
   have eqc : E⊆Icc 1 Q := fun d hd => mem_Icc.mpr ⟨(mem_Icc.mp (ec hd)).1,(mem_Icc.mp (ec hd)).2.trans
@@ -37843,15 +37942,14 @@ theorem rosser_prime_major_with_presieve {X l T k i j Q P s D D₁ W : ℕ} (p2 
       have ne : n≠2 := by have h := (mem_Ioc.mp (mem_filter.mp hn).1).1; omega
       exact ne ((Nat.prime_dvd_prime_iff_eq Nat.prime_two (mem_filter.mp hn).2).mp divn).symm
     simp only [ite_eq_right off]
-  have band (n : ℕ) : shortResidues B v r n=(bandRosser P W D (n+2) main:ℂ) := by
-    rw [band_rosser_polynomial]
+  have band (n : ℕ) : shortResidues B v r n=(progressionWeight B v' (n+2):ℂ) := by
     exact positive_shift_weight B _ (fun d hd => (minus d (bqc hd) (odd d hd)).2 n)
   have t := prime_presieve_major_arc (P:=P) (r:=r) (T:=T) (by omega : 0<l) ll sp sl hk cut room E B eqc bc
     (fun e he d hd => (Nat.mul_le_mul (mem_Icc.mp (ec he)).2 (mem_Icc.mp (bc hd)).2).trans total)
     rd (fun e he => sm e (mem_filter.mp he).1) (fun e he d hd => Nat.coprime_mul_iff_right.mpr
       ⟨(minus e (eqc he) (mem_filter.mp he).2).1,(minus d (bqc hd) (odd d hd)).1⟩)
     w v (fun e he => by simpa only [w,Complex.norm_real,Real.norm_eq_abs] using uc e (mem_filter.mp he).1)
-    (fun d _ => by simpa only [v,Complex.norm_real,Real.norm_eq_abs] using band_coefficient_bound P W D main d) a θ
+    (fun d hd => by simpa only [v,Complex.norm_real,Real.norm_eq_abs] using vc d hd) a θ
   have count : (E.card:ℝ)≤D₁ := by exact_mod_cast (by simpa using card_le_card ec : E.card≤D₁)
   dsimp only at t
   rw [sum_congr rfl (fun n hn => by rw [plus n hn,band n])] at t
@@ -37859,8 +37957,21 @@ theorem rosser_prime_major_with_presieve {X l T k i j Q P s D D₁ W : ℕ} (p2 
   change (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*E.card*(Nat.log 2 X)*((harmonic D:ℝ)^2/l)≤_
   gcongr
 
+/-- Rationally twisted primes with the true positive shift n+2 in both
+arithmetic sieves. The Rosser sign and the pre-sieve sign are independent. -/
+theorem rosser_prime_major_with_presieve {X l T k i j Q P s D D₁ W : ℕ} (p2 : 2≤P) (l2 : 2≤l) (ll : 1≤Real.log l)
+    (level : P^500≤D₁) (dp : 0<D) (total : D₁*D≤Q) (pre main : Bool)
+    (sp : 0<s) (sl : s≤l) (hk : X+1≤2^k) (cut : 2^i*s≤P) (room : Q*s≤2^(i+j)) (a : ℤ) (θ : ℝ) :
+    let c := bandRosserDensity P W D main
+    ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+      ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-c))‖ ≤
+      (1+‖c‖)*primeMajorCost s X T k i j Q θ+(X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l) := by
+  simpa only [band_rosser_polynomial,bandRosserDensity] using
+    prime_rough_major_with_presieve (T:=T) p2 l2 ll level dp total pre (bandRows P W D) (bandCoefficient P W D main)
+      (band_rows_data P W D).1 (band_rows_data P W D).2 (fun _ _ => band_coefficient_bound ..) sp sl hk cut room a θ
 
-private theorem prime_major_log_cost {X D₁ D l Q P W s T i j k : ℕ} {Z θ : ℝ} (main : Bool)
+
+private theorem prime_major_log_cost {X D₁ D l Q s T i j k : ℕ} {Z θ : ℝ} {c : ℂ} (densityBound : ‖c‖≤(harmonic D:ℝ)^2)
     (x2 : 2≤X) (lx : 1<Real.log (X:ℝ)) (one : 1≤Z) (lp : 0<l)
     (dx : D≤X) (qM : Q≤2^(i+j)) (mx : 2^(i+j)≤X) (smax : (s:ℝ)≤Z) (dis : |θ| *X≤Z)
     (ks : (k:ℝ)≤3*Real.log X) (js : (j:ℝ)≤3*Real.log X)
@@ -37868,7 +37979,7 @@ private theorem prime_major_log_cost {X D₁ D l Q P W s T i j k : ℕ} {Z θ : 
     (room : ((2^(i+j):ℕ):ℝ)*Z^8≤Real.sqrt X)
     (tmax : (T:ℝ)≤(X:ℝ)^(1/16:ℝ)) (tmin : (X:ℝ)^(1/32:ℝ)≤Real.sqrt (T+1:ℕ))
     (ratio : (D₁:ℝ)*Z^4≤l) :
-    ((1+‖bandRosserDensity P W D main‖)*primeMajorCost s X T k i j Q θ+
+    ((1+‖c‖)*primeMajorCost s X T k i j Q θ+
       (X:ℝ)*D₁*(Nat.log 2 X)*((harmonic D:ℝ)^2/l))*Z^4 ≤
         1100000*(1+2*Real.pi)*(Real.log X)^12*X := by
   let M := 2^(i+j)
@@ -37902,8 +38013,8 @@ private theorem prime_major_log_cost {X D₁ D l Q P W s T i j k : ℕ} {Z θ : 
       _ = _ := by ring
     have le := mul_le_mul_of_nonneg_left (pow_le_pow_right₀ l1 (by decide : 2≤10)) (Nat.cast_nonneg (α:=ℝ) X)
     linarith only [mainpart,rest,le,show 0≤(X:ℝ)*L^10 by positivity]
-  have factor : 1+‖bandRosserDensity P W D main‖≤5*L^2 := by
-    have v := (rosser_density_abs P W D main).trans (pow_le_pow_left₀ (DivisorSquareMean.real_harmonic_nonneg _) (harm D dx) 2)
+  have factor : 1+‖c‖≤5*L^2 := by
+    have v := densityBound.trans (pow_le_pow_left₀ (DivisorSquareMean.real_harmonic_nonneg _) (harm D dx) 2)
     nlinarith only [v,one_le_pow₀ l1 (n:=2)]
   have gap : ((Q:ℝ)*(Chebyshev.psi X-Chebyshev.theta X))*Z^8≤2*X*L := calc
     _ ≤ ((Q:ℝ)*Z^8)*(2*Real.sqrt X*L) := by
@@ -37932,7 +38043,7 @@ private theorem prime_major_log_cost {X D₁ D l Q P W s T i j k : ℕ} {Z θ : 
       positivity
     have gap0 := Chebyshev.theta_le_psi (X:ℝ)
     dsimp only [C]; exact mul_nonneg (by norm_num) (add_nonneg qCost (mul_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr gap0)))
-  have core : (1+‖bandRosserDensity P W D main‖)*primeMajorCost s X T k i j Q θ*Z^4≤1000020*(1+2*Real.pi)*L^12*X := calc
+  have core : (1+‖c‖)*primeMajorCost s X T k i j Q θ*Z^4≤1000020*(1+2*Real.pi)*L^12*X := calc
     _ ≤ (5*L^2)*(Z*(((1+2*Real.pi)*Z)*C))*Z^4 := by
       dsimp only [primeMajorCost]
       apply mul_le_mul_of_nonneg_right _ (by positivity)
@@ -37975,17 +38086,15 @@ private theorem dyadic_twist_levels {Q P s : ℕ} {Y : ℝ} (sp : 0<s) (sP : s�
   refine ⟨i,k-i,hi,?_,?_,low,Nat.sub_le ..⟩
   · rw [ki]; exact (Nat.lt_pow_succ_log_self (by decide : 1<2) _).le
   · rw [ki]; dsimp only [k]; rw [pow_succ,mul_comm]; exact Nat.mul_le_mul_left 2 (Nat.pow_log_le_self 2 prod.ne')
-
-/-- Power-saving main-sieve removal for the genuine shifted prime
-indicator, for all rational major denominators and displacements in the
-stated power range. -/
-theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
-    ∀ᶠ X : ℕ in atTop, ∀ P D₁ D W l s : ℕ,
+/-- Uniform removal of one rough divisor polynomial from the prime term. -/
+private theorem prime_rough_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, ∀ P D₁ D l s : ℕ,
       2≤P → (X:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(X:ℝ)^(1/100:ℝ) → 0<D →
       ((D₁*D:ℕ):ℝ)≤(X:ℝ)^(1/2-12*μ) → (X:ℝ)^(1/20:ℝ)≤l →
-      0<s → (s:ℝ)≤(X:ℝ)^μ → ∀ (pre main : Bool) (a : ℤ) (θ : ℝ), |θ| *X≤(X:ℝ)^μ →
+      0<s → (s:ℝ)≤(X:ℝ)^μ → ∀ (pre : Bool) (a : ℤ) (θ : ℝ), |θ| *X≤(X:ℝ)^μ →
+      ∀ (B : Finset ℕ) (v : ℕ → ℝ),B⊆Icc 1 D → (∀ d∈B,roughModulus P d) → (∀ d∈B,|v d|≤1) →
       ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
-        ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-bandRosserDensity P W D main))‖ ≤
+        ((betaFlag P D₁ (n+2) pre:ℂ)*((progressionWeight B v (n+2):ℂ)-mainDensity B (fun d => (v d:ℂ))))‖ ≤
           (X:ℝ)^(1-μ) := by
   have castT := tendsto_natCast_atTop_atTop (R:=ℝ)
   filter_upwards [((tendsto_rpow_atTop mp).comp castT).eventually_ge_atTop 2,
@@ -37993,7 +38102,7 @@ theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
     ((tendsto_rpow_atTop (by norm_num : (0:ℝ)<1/20)).comp castT).eventually_ge_atTop (Real.exp 1),
     CommonModel.logs_below_power 10 (by norm_num : (0:ℝ)<2) mp,
     CommonModel.logs_below_power 12 (by positivity : 0<1100000*(1+2*Real.pi)) mp,eventually_ge_atTop (2:ℕ)] with X z2 lx expL lnSmall buy x2
-  intro P D₁ D W l s p2 big lev preMax dp total lc sp smax pre main a θ tn
+  intro P D₁ D l s p2 big lev preMax dp total lc sp smax pre a θ tn B v bc rd vc
   let x := (X:ℝ)
   let Z := x^μ
   let L := Real.log x
@@ -38049,9 +38158,9 @@ theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
     _ ≤ x^(1/100:ℝ)*Z^4 := mul_le_mul_of_nonneg_right preMax (by positivity)
     _ = x^(1/100+μ*4) := by rw [powEq,←Real.rpow_add x0]; norm_num
     _ ≤ _ := (Real.rpow_le_rpow_of_exponent_le x1 (by linarith only [ms] : 1/100+μ*4≤1/20)).trans lc
-  have meas := rosser_prime_major_with_presieve (X:=X) (W:=W) (Q:=Q) (T:=T) p2 l2 ll lev dp le_rfl pre main sp sl
+  have meas := prime_rough_major_with_presieve (X:=X) (Q:=Q) (T:=T) p2 l2 ll lev dp le_rfl pre B v bc rd vc sp sl
     (Nat.lt_pow_succ_log_self (by decide : 1<2) X) rad maxQ a θ
-  have paid := prime_major_log_cost (P:=P) (W:=W) (D:=D) (k:=k) (T:=T) main x2 (by linarith only [lx] : 1<L) z1 (by omega : 0<l)
+  have paid := prime_major_log_cost (D:=D) (k:=k) (T:=T) (rough_density_norm B v bc vc) x2 (by linarith only [lx] : 1<L) z1 (by omega : 0<l)
     dx qs mx smax tn kCap ((by exact_mod_cast jCap : (j:ℝ)≤k).trans kCap)
     zlarge range yp room (Nat.floor_le (Real.rpow_nonneg x0.le _)) tl ratio
   apply meas.trans
@@ -38063,6 +38172,258 @@ theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
   calc
     _ ≤ x*Z^3 := by rw [mul_comm Z]; exact mul_le_mul_of_nonneg_left (by simpa only [pow_one] using mn 1 3 (by decide)) x0.le
     _ = _ := by field_simp
+
+
+/-- Power-saving main-sieve removal for the genuine shifted prime
+indicator, for all rational major denominators and displacements in the
+stated power range. -/
+theorem rosser_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, ∀ P D₁ D W l s : ℕ,
+      2≤P → (X:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(X:ℝ)^(1/100:ℝ) → 0<D →
+      ((D₁*D:ℕ):ℝ)≤(X:ℝ)^(1/2-12*μ) → (X:ℝ)^(1/20:ℝ)≤l →
+      0<s → (s:ℝ)≤(X:ℝ)^μ → ∀ (pre main : Bool) (a : ℤ) (θ : ℝ), |θ| *X≤(X:ℝ)^μ →
+      ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+        ((betaFlag P D₁ (n+2) pre:ℂ)*((bandRosser P W D (n+2) main:ℂ)-bandRosserDensity P W D main))‖ ≤
+          (X:ℝ)^(1-μ) := by
+  filter_upwards [prime_rough_major_power mp ms] with X test
+  intro P D₁ D W l s p2 big lev preMax dp total lc sp smax pre main a θ tn
+  simpa only [band_rosser_polynomial,bandRosserDensity] using test P D₁ D l s p2 big lev preMax dp total lc sp smax pre a θ tn
+    (bandRows P W D) (bandCoefficient P W D main) (band_rows_data P W D).1 (band_rows_data P W D).2 (fun _ _ => band_coefficient_bound ..)
+
+
+/-- Principal expression obtained after removing all rough prime sieves,
+including the upper sieve of level D/p for each medium prime. -/
+def primeMainPrincipal (P D₁ z y D n : ℕ) : ℂ :=
+  (betaFlag P D₁ n true:ℂ)*(bandRosserDensity P z D false-
+    (∑ p∈mediumPrimeRows z y,bandRosserDensity P z (D/p) true/(p.totient:ℂ))/2)+
+  ((betaFlag P D₁ n false:ℂ)-(betaFlag P D₁ n true:ℂ))*bandRosserDensity P z D true
+
+/-- The full prime part of the Chen weight has a single major-arc error
+for all medium primes together, without a factor counting these primes. -/
+theorem chen_prime_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, ∀ P D₁ z y D l s : ℕ,
+      2≤P → P≤z → (X:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(X:ℝ)^(1/100:ℝ) → 0<D →
+      ((D₁*D:ℕ):ℝ)≤(X:ℝ)^(1/2-12*μ) → (X:ℝ)^(1/20:ℝ)≤l →
+      0<s → (s:ℝ)≤(X:ℝ)^μ → ∀ (a : ℤ) (θ : ℝ), |θ| *X≤(X:ℝ)^μ →
+      ‖∑ n∈(Ioc l X).filter Nat.Prime,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+        ((mainPrimeTerm P D₁ z y D (n+2):ℂ)-primeMainPrincipal P D₁ z y D (n+2))‖ ≤
+          (7/2:ℝ)*(X:ℝ)^(1-μ) := by
+  filter_upwards [prime_rough_major_power mp ms,rosser_prime_major_power mp ms] with X rough single
+  intro P D₁ z y D l s p2 pz cut lev maxPre dp prod lc sp smax a θ ang
+  obtain ⟨F,cap,rd,v,vc,evalF,den⟩ := medium_band_polynomial P z y D pz
+  let A := (Ioc l X).filter Nat.Prime
+  let e (n : ℕ) := OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)
+  let Z := (X:ℝ)^(1-μ)
+  let c := mainDensity F (fun d => (v d:ℂ))
+  let S (pre : Bool) (f : ℕ → ℝ) (coeff : ℂ) :=
+    ∑ n∈A,e n*((betaFlag P D₁ (n+2) pre:ℂ)*((f (n+2):ℂ)-coeff))
+  let b (sg : Bool) := fun n => bandRosser P z D n sg
+  let C (sg : Bool) := bandRosserDensity P z D sg
+  let M := S true (progressionWeight F v) c
+  have hm : ‖M‖≤Z := rough P D₁ D l s p2 cut lev maxPre dp prod lc sp smax true a θ ang F v cap rd vc
+  have part (pre sg : Bool) : ‖S pre (b sg) (C sg)‖≤Z :=
+    single P D₁ D z l s p2 cut lev maxPre dp prod lc sp smax pre sg a θ ang
+  have eq : (∑ n∈A,e n*((mainPrimeTerm P D₁ z y D (n+2):ℂ)-primeMainPrincipal P D₁ z y D (n+2))) =
+      S true (b false) (C false)-M/2+S false (b true) (C true)-S true (b true) (C true) := by
+    dsimp only [S,M]
+    rw [sum_div,←sum_sub_distrib,←sum_add_distrib,←sum_sub_distrib]
+    apply sum_congr rfl; intro n _
+    dsimp only [mainPrimeTerm,signedBandRosser,primeMainPrincipal,c,b,C]
+    rw [den,evalF (n+2) (by omega)]
+    push_cast
+    ring
+  change ‖∑ n∈A,e n*((mainPrimeTerm P D₁ z y D (n+2):ℂ)-primeMainPrincipal P D₁ z y D (n+2))‖≤(7/2:ℝ)*Z
+  rw [eq]
+  have div : ‖M/2‖≤Z/2 := by rw [norm_div,Complex.norm_ofNat]; exact div_le_div_of_nonneg_right hm (by norm_num)
+  have b₁ := norm_sub_le (S true (b false) (C false)) (M/2)
+  have b₂ := norm_add_le (S true (b false) (C false)-M/2) (S false (b true) (C true))
+  have b₃ := norm_sub_le (S true (b false) (C false)-M/2+S false (b true) (C true)) (S true (b true) (C true))
+  linarith only [b₁,b₂,b₃,div,part true false,part false true,part true true]
+
+
+private theorem shifted_window_from_sums {l u : ℕ} (lu : l≤u) (pick : ℕ → Prop) (f : ℕ → ℂ) (α : ℝ) (E : ℝ)
+    (bounds : ∀ t∈({l+2,u+2} : Finset ℕ),‖∑ k∈(Icc 1 t).filter pick,
+      OAI.Problem337.RealPhase.phase (α*k)*f (k-2)‖≤E) :
+    ‖∑ n∈(Ioc l u).filter (fun n => pick (n+2)),OAI.Problem337.RealPhase.phase (α*n)*f n‖≤2*E := by
+  let F (k : ℕ) := OAI.Problem337.RealPhase.phase (α*k)*f (k-2)
+  let A (t : ℕ) := (Icc 1 t).filter pick
+  have sub : A (l+2)⊆A (u+2) := by
+    intro k hk; obtain ⟨iv,ok⟩ := mem_filter.mp hk
+    exact mem_filter.mpr ⟨mem_Icc.mpr ⟨(mem_Icc.mp iv).1,(mem_Icc.mp iv).2.trans (by omega)⟩,ok⟩
+  have diff : A (u+2)\A (l+2)=(Ioc (l+2) (u+2)).filter pick := by
+    apply Finset.ext; intro k
+    rw [Finset.mem_sdiff]; by_cases good : pick k <;> simp only [A,mem_filter,mem_Icc,mem_Ioc,good,and_true,and_false,not_false_eq_true] <;> omega
+  have eq : (∑ n∈(Ioc l u).filter (fun n => pick (n+2)),OAI.Problem337.RealPhase.phase (α*n)*f n)*
+      OAI.Problem337.RealPhase.phase (α*2)=(∑ k∈(Ioc (l+2) (u+2)).filter pick,F k) := by
+    rw [sum_mul]
+    apply sum_bij (fun n _ => n+2)
+    · intro n hn; obtain ⟨iv,ok⟩ := mem_filter.mp hn
+      exact mem_filter.mpr ⟨mem_Ioc.mpr (by have h := mem_Ioc.mp iv; omega),ok⟩
+    · intro n _ m _ h; omega
+    · intro k hk; obtain ⟨iv,ok⟩ := mem_filter.mp hk
+      have h := mem_Ioc.mp iv
+      have back : k-2+2=k := by omega
+      exact ⟨k-2,mem_filter.mpr ⟨mem_Ioc.mpr (by omega),back.symm ▸ ok⟩,back⟩
+    · intro n _
+      dsimp only [F]
+      rw [Nat.add_sub_cancel,Nat.cast_add,Nat.cast_ofNat,mul_add,OAI.Problem337.RealPhase.phase_add]
+      ring
+  rw [←diff,sum_sdiff_eq_sub sub] at eq
+  have same := congrArg norm eq
+  rw [norm_mul,OAI.Problem337.RealPhase.norm_phase,mul_one] at same
+  rw [same]
+  exact (norm_sub_le ..).trans (by linarith only [bounds (u+2) (by simp),bounds (l+2) (by simp)])
+
+/-- The arithmetic columns left on removing the rough Rosser divisors
+from both sides of the switching argument. -/
+def chenMajorPrincipal (P D₁ z y W D n : ℕ) : ℂ :=
+  (if n.Prime then primeMainPrincipal P D₁ z y D (n+2) else 0)-
+    (betaFlag P D₁ n true:ℂ)*bandRosserDensity P W D true*(tripleLoss z y (n+2):ℂ)
+
+/-- Removal of every rough main sieve on the original Chen window,
+at the same rational phase in all three arithmetic columns. -/
+theorem chen_major_power {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, let l := X/2
+    let N := X+2
+    ∀ P D₁ z y W D s : ℕ,2≤P → P≤z → z≤y → y<l →
+      (N:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(l:ℝ)^(1/100:ℝ) → 0<D →
+      ((D₁*D:ℕ):ℝ)≤(l:ℝ)^(1/2-12*μ) → (N:ℝ)^(1/20:ℝ)≤z →
+      0<s → (s:ℝ)≤(l:ℝ)^μ → ∀ (a : ℤ) (θ : ℝ), |θ| *N≤(l:ℝ)^μ →
+      ‖∑ n∈Ioc l X,OAI.Problem337.RealPhase.phase (((a:ℝ)/s+θ)*n)*
+        ((separatedChenWeight X P D₁ z y W D n:ℂ)-chenMajorPrincipal P D₁ z y W D n)‖ ≤
+          (13/2:ℝ)*(N:ℝ)^(1-μ) := by
+  obtain ⟨K,trips⟩ := eventually_atTop.mp (rosser_triple_major_power mp ms)
+  filter_upwards [chen_prime_major_power mp ms,eventually_ge_atTop (2*(K+2))] with X prime xbig
+  intro l N P D₁ z y W D s p2 pz zy yl cut lev preMax dp level loZ sp smax a θ ang
+  let α := (a:ℝ)/s+θ
+  let E := (N:ℝ)^(1-μ)
+  let e (n : ℕ) := OAI.Problem337.RealPhase.phase (α*n)
+  let H (n : ℕ) := (betaFlag P D₁ n true:ℂ)*((bandRosser P W D n true:ℂ)-bandRosserDensity P W D true)
+  let G (n : ℕ) := (mainPrimeTerm P D₁ z y D (n+2):ℂ)-primeMainPrincipal P D₁ z y D (n+2)
+  let S (o h : ℕ) := ∑ n∈(Ioc l X).filter (fun n => triple o h y (n+2)),e n*H n
+  have lX : l≤X := Nat.div_le_self ..
+  have xn : X≤N := by dsimp only [N]; omega
+  have kl : K≤l := by dsimp only [l]; omega
+  have size (t v : ℕ) (tv : t≤v) (c : ℝ) (hc : 0≤c) : (t:ℝ)^c≤(v:ℝ)^c :=
+    Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast tv) hc
+  have pwr : (0:ℝ)≤1/2-12*μ := by linarith only [ms]
+  have xp := prime P D₁ z y D l s p2 pz ((size X N xn _ (by positivity)).trans cut) lev
+    (preMax.trans (size l X lX _ (by norm_num))) dp (level.trans (size l X lX _ pwr))
+    (((size X N xn _ (by norm_num)).trans loZ).trans (by exact_mod_cast zy.trans yl.le)) sp
+    (smax.trans (size l X lX _ mp.le)) a θ
+    (((mul_le_mul_of_nonneg_left (by exact_mod_cast xn) (abs_nonneg θ)).trans ang).trans (size l X lX _ mp.le))
+  have primeBound : ‖∑ n∈(Ioc l X).filter Nat.Prime,e n*G n‖≤(7/2:ℝ)*E :=
+    xp.trans (mul_le_mul_of_nonneg_left (size X N xn _ (by linarith only [ms])) (by norm_num))
+  have shell (o h : ℕ) (oz : z≤o) (ol : o≤l) : ‖S o h‖≤2*E := by
+    apply shifted_window_from_sums lX (triple o h y) H α
+    intro t ht
+    have ends : t=l+2 ∨ t=N := by simpa only [mem_insert,mem_singleton] using ht
+    have lt' : l≤t := by dsimp only [N] at ends; omega
+    have tn : t≤N := by dsimp only [N] at ends ⊢; omega
+    have op : o+1≤t := by dsimp only [N] at ends; omega
+    have nt : 1≤(N:ℝ) := by exact_mod_cast (by dsimp only [N]; omega : 1≤N)
+    have small := (size t N tn (8*μ) (by positivity)).trans
+      ((Real.rpow_le_rpow_of_exponent_le nt (by linarith only [mp] : 8*μ≤10*μ)).trans cut)
+    have term := trips t (kl.trans lt') P D₁ D W o h y s p2 small lev
+      (preMax.trans (size l t lt' _ (by norm_num))) dp (level.trans (size l t lt' _ pwr))
+      (((size t N tn _ (by norm_num)).trans loZ).trans (by exact_mod_cast oz)) op sp
+      (smax.trans (size l t lt' _ mp.le)) true true a θ
+      (((mul_le_mul_of_nonneg_left (by exact_mod_cast tn) (abs_nonneg θ)).trans ang).trans (size l t lt' _ mp.le))
+    exact term.trans (size t N tn _ (by linarith only [ms]))
+  have eq : (∑ n∈Ioc l X,e n*((separatedChenWeight X P D₁ z y W D n:ℂ)-chenMajorPrincipal P D₁ z y W D n))=
+      (∑ n∈(Ioc l X).filter Nat.Prime,e n*G n)-S z y/2-S y N := by
+    dsimp only [S]
+    rw [sum_filter,sum_filter,sum_filter,sum_div,←sum_sub_distrib,←sum_sub_distrib]
+    apply sum_congr rfl; intro n hn
+    have h := mem_Ioc.mp hn
+    have eqv := CommonModel.triple_upper (lo:=y) (y:=y) (by dsimp only [N]; omega : n+2≤N)
+    dsimp only [separatedChenWeight,inWindow,chenMajorPrincipal]
+    rw [ite_eq_left hn]
+    simp only [tripleLoss,eqv]
+    by_cases a₁ : n.Prime <;> by_cases a₂ : triple z y y (n+2) <;> by_cases a₃ : triple y N y (n+2) <;>
+      simp [a₁,a₂,a₃,H,G] <;> ring
+  change ‖∑ n∈Ioc l X,e n*((separatedChenWeight X P D₁ z y W D n:ℂ)-chenMajorPrincipal P D₁ z y W D n)‖≤(13/2:ℝ)*E
+  rw [eq]
+  have a' := shell z y le_rfl (zy.trans yl.le)
+  have b' := shell y N zy yl.le
+  have div : ‖S z y/2‖≤E := by rw [norm_div,Complex.norm_ofNat]; linarith only [a']
+  have diff := norm_sub_le (∑ n∈(Ioc l X).filter Nat.Prime,e n*G n) (S z y/2)
+  have diff' := norm_sub_le ((∑ n∈(Ioc l X).filter Nat.Prime,e n*G n)-S z y/2) (S y N)
+  linarith only [diff,diff',div,b',primeBound]
+
+
+/-- The complete major-frequency set for the rational centres and
+width used by the Chen main-sieve estimate. -/
+def chenMajorBand (X m : ℕ) [NeZero m] (μ : ℝ) : Finset (ZMod m) :=
+  univ.filter (fun b => ∃ s : ℕ,0<s ∧ (s:ℝ)≤((X/2:ℕ):ℝ)^μ ∧ ∃ a : ℤ,
+    |(b.val:ℝ)/m-(a:ℝ)/s| *(X+2:ℕ)≤((X/2:ℕ):ℝ)^μ)
+
+def chenWindowTransform (X P D₁ z y W D : ℕ) (α : ℝ) : ℂ :=
+  ∑ n∈Ioc (X/2) X,OAI.Problem337.RealPhase.phase (α*n)*
+    ((separatedChenWeight X P D₁ z y W D n:ℂ)-chenMajorPrincipal P D₁ z y W D n)
+
+/-- For each test allowed by either pair of pre-sieve signs, the full
+main-sieve removal on the major arcs has a power-saving exceptional set. -/
+theorem chen_major_test_exceptions {μ : ℝ} (mp : 0<μ) (ms : μ≤1/2000) :
+    ∀ᶠ X : ℕ in atTop, let l := X/2
+    let N := X+2
+    let m := 4*X+1
+    ∀ P D₁ z y W D : ℕ,2≤P → P≤z → z≤y → y<l →
+      (N:ℝ)^(10*μ)≤P → P^500≤D₁ → (D₁:ℝ)≤(l:ℝ)^(1/100:ℝ) → 0<D →
+      ((D₁*D:ℕ):ℝ)≤(l:ℝ)^(1/2-12*μ) → (N:ℝ)^(1/20:ℝ)≤z →
+      ∀ (j k : Bool) (h : ℕ → ℝ),Majorized h (fun n => |betaWeight P D₁ j n| * |betaWeight P D₁ k (n+2)|) →
+      let g := fun t : ZMod m => if t.val∈Icc 1 (2*X) then (h t.val:ℂ) else 0
+      let F := fun b : ZMod m => chenWindowTransform X P D₁ z y W D ((b.val:ℝ)/m)
+      ∃ E : Finset ℕ,(E.card:ℝ)≤845*(X:ℝ)^(1-μ) ∧ ∀ n∈Icc X (2*X),n∉E →
+        ‖PrimeFourier.band (chenMajorBand X m μ) F g (n:ZMod m)‖≤(X:ℝ)^(1-μ/4) := by
+  filter_upwards [chen_major_power mp ms,beta_test_height (show 0<μ/4 by positivity),eventually_ge_atTop (2:ℕ)] with X major height x2
+  intro l N m P D₁ z y W D p2 pz zy yl cut lev preMax dp level loZ j k h ht g F
+  let A := chenMajorBand X m μ
+  let x : ℝ := X
+  have x0 : 0<x := by change (0:ℝ)<(X:ℝ); exact_mod_cast (by omega : 0<X)
+  have x1 : 1≤x := by change (1:ℝ)≤(X:ℝ); exact_mod_cast (by omega : 1≤X)
+  have lX : l≤X := Nat.div_le_self ..
+  have xp := pz.trans (zy.trans (yl.le.trans lX))
+  have powN : (N:ℝ)^(1-μ)≤2*x^(1-μ) := calc
+    _ ≤ (2*x)^(1-μ) := Real.rpow_le_rpow (Nat.cast_nonneg _) (by change ((X+2:ℕ):ℝ)≤2*(X:ℝ); exact_mod_cast (by omega : X+2≤2*X)) (by linarith only [ms])
+    _ = (2:ℝ)^(1-μ)*x^(1-μ) := Real.mul_rpow (by norm_num) x0.le
+    _ ≤ _ := mul_le_mul_of_nonneg_right (Real.rpow_le_self_of_one_le (by norm_num) (by linarith only [mp])) (by positivity)
+  have point (b : ZMod m) (hb : b∈A) : ‖F b‖≤13*x^(1-μ) := by
+    obtain ⟨s,sp,sh,a,ang⟩ := (mem_filter.mp hb).2
+    have hh := major P D₁ z y W D s p2 pz zy yl cut lev preMax dp level loZ sp sh a ((b.val:ℝ)/m-(a:ℝ)/s) ang
+    rw [add_sub_cancel] at hh
+    exact hh.trans (by linarith only [powN])
+  have growth (t : ZMod m) : ‖g t‖≤x^(μ/4) := by
+    by_cases good : t.val∈Icc 1 (2*X)
+    · simp only [g,ite_eq_left good,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (ht _).1]
+      exact (ht _).2.trans (height P D₁ p2 xp lev j k _ good)
+    · simp only [g,ite_eq_right good,norm_zero]; exact Real.rpow_nonneg x0.le _
+  have budget : (∑ t : ZMod m,‖g t‖^2)≤5*x*(x^(μ/4))^2 := calc
+    _ ≤ ∑ _t : ZMod m,(x^(μ/4))^2 := sum_le_sum (fun t _ => pow_le_pow_left₀ (norm_nonneg _) (growth t) 2)
+    _ = (m:ℝ)*(x^(μ/4))^2 := by simp [ZMod.card]
+    _ ≤ _ := mul_le_mul_of_nonneg_right (by change ((4*X+1:ℕ):ℝ)≤5*(X:ℝ); exact_mod_cast (by omega : 4*X+1≤5*X)) (sq_nonneg _)
+  let Z := x^(1-μ/4)
+  let bad := (univ : Finset (ZMod m)).filter (fun n => Z<‖PrimeFourier.band A F g n‖)
+  have z0 : 0<Z := Real.rpow_pos_of_pos x0 _
+  have marker : (bad.card:ℝ)*Z^2≤∑ t : ZMod m,‖PrimeFourier.band A F g t‖^2 := calc
+    _ = ∑ _t∈bad,Z^2 := by simp
+    _ ≤ ∑ t∈bad,‖PrimeFourier.band A F g t‖^2 := sum_le_sum (fun t h => pow_le_pow_left₀ z0.le (mem_filter.mp h).2.le 2)
+    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun _ _ _ => sq_nonneg _)
+  have total := marker.trans ((PrimeFourier.band_energy A F g point).trans (mul_le_mul_of_nonneg_left budget (sq_nonneg _)))
+  have count : (bad.card:ℝ)≤845*x^(1-μ) := by
+    apply le_of_mul_le_mul_right (a:=Z^2) _ (sq_pos_of_pos z0)
+    apply total.trans_eq
+    change (13*x^(1-μ))^2*(5*x*(x^(μ/4))^2)=845*x^(1-μ)*(x^(1-μ/4))^2
+    rw [mul_pow,←Real.rpow_mul_natCast x0.le,←Real.rpow_mul_natCast x0.le,←Real.rpow_mul_natCast x0.le]
+    calc
+      _ = 845*(x^((1-μ)*2)*(x^(1:ℝ)*x^((μ/4)*2))) := by rw [Real.rpow_one]; push_cast; ring
+      _ = _ := by rw [←Real.rpow_add x0 (1:ℝ),←Real.rpow_add x0,mul_assoc 845,←Real.rpow_add x0]; congr 2; push_cast; ring
+  refine ⟨bad.image ZMod.val,(by exact_mod_cast card_image_le : ((bad.image ZMod.val).card:ℝ)≤bad.card).trans count,?_⟩
+  intro n hn out
+  have nm : n < m := by have h := (mem_Icc.mp hn).2; dsimp only [m]; omega
+  have nv : (n:ZMod m).val=n := by rw [ZMod.val_natCast,Nat.mod_eq_of_lt nm]
+  by_contra! fail
+  exact out (mem_image.mpr ⟨(n:ZMod m),mem_filter.mpr ⟨mem_univ _,fail⟩,nv⟩)
 
 end
 end Conjectures.Goldbach.ChenCubicResidueSummands.ArcSmoothing
